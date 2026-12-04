@@ -1,31 +1,37 @@
 :root {
-  --bg: #0b1020;
-  --bg-elev: #111733;
-  --bg-card: #131a36;
-  --border: #1f2a4d;
-  --border-strong: #2a3766;
-  --text: #e6e9f5;
-  --text-dim: #9aa3c7;
-  --accent: #7dd3fc;
-  --accent-strong: #38bdf8;
-  --accent-glow: rgba(125, 211, 252, 0.18);
-  --code-bg: #0a0f1f;
+  --bg: #0a0a0a;
+  --bg-card: #161616;
+  --border: #262626;
+  --border-strong: #363636;
+  --text: #ededed;
+  --text-dim: #a3a3a3;
+  --accent: #5dcaa5;
+  --accent-hover: #1dd4a6;
+  --accent-glow: rgba(93, 202, 165, 0.18);
+  --on-accent: #0a0a0a;
+  /* Code blocks use the dark scheme's colors in both color schemes, so the light scheme does not override these. */
+  --code-bg: #0a0a0a;
+  --code-text: #ededed;
+  --code-text-dim: #a3a3a3;
+  --code-border: #262626;
+  --code-accent: #5dcaa5;
+  --code-yellow: #fbbf24;
   --max: 1080px;
 }
 
 @media (prefers-color-scheme: light) {
   :root {
-    --bg: #fbfcff;
-    --bg-elev: #ffffff;
+    --bg: #fafafa;
     --bg-card: #ffffff;
-    --border: #e3e8f3;
-    --border-strong: #c9d2e6;
-    --text: #0f1733;
-    --text-dim: #4b5478;
-    --accent: #0ea5e9;
-    --accent-strong: #0284c7;
-    --accent-glow: rgba(14, 165, 233, 0.12);
-    --code-bg: #0f172a;
+    --border: #e5e5e5;
+    --border-strong: #d4d4d4;
+    --text: #0a0a0a;
+    --text-dim: #525252;
+    /* The logo's #1d9e75 is below 4.5:1 on white, so the light scheme uses the gradient's dark end. */
+    --accent: #0f6e56;
+    --accent-hover: #0f6e56;
+    --accent-glow: rgba(15, 110, 86, 0.12);
+    --on-accent: #ffffff;
   }
 }
 
@@ -44,7 +50,7 @@ html, body {
 }
 
 a { color: var(--accent); text-decoration: none; }
-a:hover { color: var(--accent-strong); }
+a:hover { color: var(--accent-hover); }
 
 code, pre {
   font-family: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
@@ -63,25 +69,11 @@ code, pre {
 .brand {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  color: var(--text);
-  font-weight: 700;
-  letter-spacing: -0.01em;
 }
-.brand-mark,
-.card-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent-glow);
-  color: var(--accent);
-  border: 1px solid var(--border-strong);
-}
-.brand-mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  font-size: 16px;
+.brand-logo {
+  display: block;
+  height: 72px;
+  width: auto;
 }
 
 .nav-links {
@@ -137,7 +129,7 @@ code, pre {
   font-weight: 500;
   letter-spacing: 0.02em;
   color: var(--text-dim);
-  background: var(--bg-elev);
+  background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 999px;
 }
@@ -187,7 +179,7 @@ code, pre {
   gap: 6px;
   padding: 10px 14px;
   background: rgba(255, 255, 255, 0.03);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--code-border);
 }
 .dot {
   width: 11px;
@@ -196,29 +188,29 @@ code, pre {
   display: inline-block;
 }
 .dot-r { background: #ef4444; }
-.dot-y { background: #eab308; }
-.dot-g { background: #22c55e; }
+.dot-y { background: var(--code-yellow); }
+.dot-g { background: var(--code-accent); }
 .terminal-title {
   margin-left: 12px;
-  color: var(--text-dim);
+  color: var(--code-text-dim);
   font-size: 12px;
   font-family: 'JetBrains Mono', monospace;
 }
 .terminal-body {
   margin: 0;
   padding: 18px 20px;
-  color: #e6e9f5;
+  color: var(--code-text);
   overflow-x: auto;
   white-space: pre;
   width: 100%;
   min-width: 0;
 }
 .terminal-body .prompt,
-.code .prompt { color: var(--accent); user-select: none; margin-right: 8px; }
+.code .prompt { color: var(--code-accent); user-select: none; margin-right: 8px; }
 .terminal-body .flag,
-.code .flag   { color: #fbbf24; }
-.code .comment { color: var(--text-dim); }
-.code .key     { color: var(--accent); }
+.code .flag   { color: var(--code-yellow); }
+.code .comment { color: var(--code-text-dim); }
+.code .key     { color: var(--code-accent); }
 
 .cta {
   display: flex;
@@ -238,15 +230,15 @@ code, pre {
 .btn:hover { transform: translateY(-1px); }
 .btn-primary {
   background: var(--accent);
-  color: #0a0f1f;
+  color: var(--on-accent);
 }
-.btn-primary:hover { background: var(--accent-strong); color: #0a0f1f; }
+.btn-primary:hover { background: var(--accent-hover); color: var(--on-accent); }
 .btn-ghost {
   background: transparent;
   border-color: var(--border-strong);
   color: var(--text);
 }
-.btn-ghost:hover { background: var(--bg-elev); color: var(--text); }
+.btn-ghost:hover { background: var(--bg-card); color: var(--text); }
 
 /* ---------- sections ---------- */
 .section {
@@ -271,6 +263,7 @@ code, pre {
   line-height: 1.2;
 }
 .muted { color: var(--text-dim); font-weight: 500; }
+.section a:hover { text-decoration: underline; }
 
 /* ---------- compare diagrams ---------- */
 .compare {
@@ -313,7 +306,7 @@ code, pre {
 .diagram-label {
   font-family: 'JetBrains Mono', monospace;
   font-size: 10px;
-  fill: #f1f5f9;
+  fill: var(--bg);
   font-weight: 600;
 }
 .peer-nodes circle {
@@ -410,11 +403,17 @@ code, pre {
   transform: translateY(-2px);
 }
 .card-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 36px;
   height: 36px;
   border-radius: 10px;
   font-size: 18px;
   margin-bottom: 14px;
+  background: var(--accent-glow);
+  color: var(--accent);
+  border: 1px solid var(--border-strong);
 }
 .card h3 {
   margin: 0 0 8px;
@@ -433,7 +432,7 @@ code, pre {
   padding: 1px 6px;
   border-radius: 4px;
   font-size: 0.85em;
-  color: var(--accent);
+  color: var(--code-accent);
 }
 
 /* ---------- quick start steps ---------- */
@@ -482,7 +481,7 @@ code, pre {
   margin: 0;
   padding: 14px 18px;
   background: var(--code-bg);
-  color: #e6e9f5;
+  color: var(--code-text);
   border: 1px solid var(--border);
   border-radius: 10px;
   overflow-x: auto;
@@ -514,13 +513,27 @@ code, pre {
   color: var(--text-dim);
   font-size: 14px;
 }
-.footer strong { color: var(--text); margin-left: 6px; }
+/* The logo guideline asks for clear space of 25% of the symbol height around the logo. */
+.footer-brand {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+/* 160px is the logo guideline's minimum width for the horizontal logo. */
+.footer-logo {
+  display: block;
+  width: 160px;
+  height: auto;
+}
 .footer-links { display: flex; gap: 18px; }
+.footer-links a { color: var(--text-dim); }
+.footer-links a:hover { color: var(--text); }
 
 /* ---------- mobile ---------- */
 @media (max-width: 720px) {
   .nav {
-    padding: 16px 18px;
+    padding: 18px;
   }
   .hero {
     padding: 48px 18px 40px;
@@ -576,6 +589,7 @@ code, pre {
 }
 
 @media (max-width: 420px) {
+  .brand-logo { height: 56px; }
   .nav-links { gap: 14px; }
   .badges { margin-bottom: 20px; }
   .badge { font-size: 11.5px; padding: 3px 8px; }
