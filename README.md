@@ -152,7 +152,7 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 
 ### Paths
 - `-src` (string): Source path (`local:/path` or `/path`).
-- `-dst` (string): Destination path (local path). Omit for seed-only mode.
+- `-dst` (string): Destination path (local path). Required unless `-src` is set. Omit it with `-src` for seed-only mode.
 
 ### Timeouts/Synchronization
 - `-transfer-idle-timeout` (duration, default 30s, 0=infinite): Idle transfer timeout.
