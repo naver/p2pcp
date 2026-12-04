@@ -51,6 +51,11 @@ func TestNormalizePeerAddress(t *testing.T) {
 			want:  fmt.Sprint("[FF01:0:0:0:0:0:0:2]:", DefaultPort),
 		},
 		{
+			name:  "compressed ipv6 without brackets",
+			input: "::1",
+			want:  fmt.Sprint("[::1]:", DefaultPort),
+		},
+		{
 			name:  "ipv6 with brackets",
 			input: "[FF01:0:0:0:0:0:0:2]",
 			want:  fmt.Sprint("[FF01:0:0:0:0:0:0:2]:", DefaultPort),
@@ -91,6 +96,36 @@ func TestNormalizePeerAddress(t *testing.T) {
 			want:  "example.com:8080/api/peers",
 		},
 		{
+			name:  "upper case scheme is stripped",
+			input: "HTTP://example.com:8080",
+			want:  "example.com:8080",
+		},
+		{
+			name:  "mixed case https scheme with ipv6 port",
+			input: "Https://[ff01::2]:1234",
+			want:  "[ff01::2]:1234",
+		},
+		{
+			name:  "http scheme with ipv6 port",
+			input: "http://[ff01::2]:1234",
+			want:  "[ff01::2]:1234",
+		},
+		{
+			name:  "ipv6 ending in a port-like group is an address",
+			input: "ff01::2:1234",
+			want:  fmt.Sprint("[ff01::2:1234]:", DefaultPort),
+		},
+		{
+			name:  "ipv6 ending in a hex letter",
+			input: "2001:db8::a",
+			want:  fmt.Sprint("[2001:db8::a]:", DefaultPort),
+		},
+		{
+			name:  "ipv4-mapped ipv6",
+			input: "::ffff:1.2.3.4",
+			want:  fmt.Sprint("[::ffff:1.2.3.4]:", DefaultPort),
+		},
+		{
 			name:  "whitespace is trimmed",
 			input: "  host1:8080  ",
 			want:  "host1:8080",
@@ -119,6 +154,48 @@ func TestNormalizePeerAddress(t *testing.T) {
 			input:       "http:///path",
 			wantErr:     true,
 			errContains: "empty host",
+		},
+		{
+			name:        "http scheme with unbracketed ipv6",
+			input:       "http://ff01::2",
+			wantErr:     true,
+			errContains: "invalid peer address",
+		},
+		{
+			name:        "host with extra colons",
+			input:       "localhost:1:2",
+			wantErr:     true,
+			errContains: "invalid peer address",
+		},
+		{
+			name:        "http scheme with non-numeric port",
+			input:       "http://host:abc",
+			wantErr:     true,
+			errContains: "invalid peer address",
+		},
+		{
+			name:        "http scheme with one slash",
+			input:       "http:/127.0.0.1:1",
+			wantErr:     true,
+			errContains: "empty host",
+		},
+		{
+			name:        "http scheme without slashes",
+			input:       "http:8080",
+			wantErr:     true,
+			errContains: "empty host",
+		},
+		{
+			name:        "unbracketed ipv6 with port",
+			input:       "ff01::2:10090",
+			wantErr:     true,
+			errContains: "invalid peer address",
+		},
+		{
+			name:        "unbracketed ipv6 with path",
+			input:       "ff01::2/",
+			wantErr:     true,
+			errContains: "invalid peer address",
 		},
 	}
 

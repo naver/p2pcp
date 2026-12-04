@@ -87,7 +87,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-help` (bool, default false): Print summary usage.
 
 ### Wait/Exit
-- `-wait-host` (string): Wait until the target `host:port` returns 200 from `/completed`.
+- `-wait-host` (string): Wait until the target `host:port` (IPv6: `[addr]:port`) returns 200 from `/completed`.
 - `-wait-host-timeout` (duration, default 10m): Timeout for `-wait-host`.
 - `-exit-complete` (bool, default false): Exit immediately after all transfers complete.
 
@@ -106,8 +106,8 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-listen-addr` (string, default `0.0.0.0:10090`): Server bind address.
 
 ### Discovery
-- `-peer-list` (string): Static peers `host:port,host:port`. Merged with dynamic providers.
-- `-peer-list-url` (string): HTTP endpoint returning CSV (`host:port,host:port`). Periodic polling. Mutually exclusive with SRV/A.
+- `-peer-list` (string): Static peers `host:port,host:port` (IPv6: `[addr]:port`). Merged with dynamic providers.
+- `-peer-list-url` (string): HTTP endpoint returning CSV (`host:port,host:port`, IPv6: `[addr]:port`). Periodic polling. Mutually exclusive with SRV/A.
 - `-peer-list-srv` (string): DNS SRV record lookup (returns multiple peers, includes port). Periodic polling. Mutually exclusive with URL/A.
 - `-peer-list-a` (string): DNS A record lookup (returns multiple IPs, fixed port 10090). Periodic polling. Mutually exclusive with URL/SRV.
 - `-peer-list-dns-server` (string): Custom DNS server for A/SRV lookups (e.g., 8.8.8.8:53).
@@ -146,7 +146,7 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 
 **CLI Options**
 - `-peer-registry-heartbeat-url` (string): Endpoint URL to POST heartbeats.
-- `-peer-registry-self-endpoint` (string): Externally reachable `host:port` for this peer.
+- `-peer-registry-self-endpoint` (string): Externally reachable `host:port` (IPv6: `[addr]:port`) for this peer.
 - `-peer-registry-heartbeat-interval` (duration, default 5s): Heartbeat interval.
 - `-peer-registry-timeout` (duration, default 3s): Registry request timeout.
 
@@ -176,7 +176,7 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 - `/chunk/{index}`: Chunk data transfer with optional compression
 
 ## Install / build
-- Requirement: Go 1.24+
+- Requirement: Go 1.27+
 ```bash
 make            # static binary (default)
 make dynamic    # dynamic binary (for environments requiring system NSS/DNS)

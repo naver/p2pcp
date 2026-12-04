@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 )
 
@@ -216,11 +217,10 @@ func TestURLProvider_GetPeers(t *testing.T) {
 		}
 	})
 
-	t.Run("handles invalid peer address", func(t *testing.T) {
+	t.Run("skips invalid peer addresses and keeps the rest", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusOK)
-			// Empty string is invalid peer address
-			w.Write([]byte("host1:9090,,host2:9091"))
+			w.Write([]byte("host1:9090,,fd00::5:10090,host2:9091"))
 		}))
 		defer server.Close()
 
@@ -228,10 +228,16 @@ func TestURLProvider_GetPeers(t *testing.T) {
 		if err != nil {
 			t.Fatalf("NewURLProvider failed: %v", err)
 		}
+		provider.AddStaticPeers([]string{"static1:9000"})
 
-		_, err = provider.GetPeers(context.Background())
-		if err == nil {
-			t.Error("Expected error for invalid peer address")
+		peers, err := provider.GetPeers(context.Background())
+		if err != nil {
+			t.Fatalf("GetPeers failed: %v", err)
+		}
+
+		want := []string{"host1:9090", "host2:9091", "static1:9000"}
+		if !slices.Equal(peers, want) {
+			t.Errorf("GetPeers() = %v, want %v", peers, want)
 		}
 	})
 

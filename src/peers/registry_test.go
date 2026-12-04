@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -53,6 +54,25 @@ func TestNewRegistry(t *testing.T) {
 			timeout:           5 * time.Second,
 			wantErr:           true,
 			errContains:       "-peer-registry-self-endpoint",
+		},
+		{
+			name:              "unbracketed ipv6 address with port",
+			heartbeatURL:      "http://example.com/heartbeat",
+			address:           "fd00::5:10090",
+			uuid:              "test-uuid-123",
+			heartbeatInterval: 10 * time.Second,
+			timeout:           5 * time.Second,
+			wantErr:           true,
+			errContains:       "invalid -peer-registry-self-endpoint",
+		},
+		{
+			name:              "bracketed ipv6 address with port",
+			heartbeatURL:      "http://example.com/heartbeat",
+			address:           "[fd00::5]:10090",
+			uuid:              "test-uuid-123",
+			heartbeatInterval: 10 * time.Second,
+			timeout:           5 * time.Second,
+			wantErr:           false,
 		},
 		{
 			name:              "empty uuid",
@@ -112,6 +132,9 @@ func TestNewRegistry(t *testing.T) {
 			if (err != nil) != tt.wantErr {
 				t.Errorf("NewRegistry() error = %v, wantErr %v", err, tt.wantErr)
 				return
+			}
+			if tt.wantErr && !strings.Contains(err.Error(), tt.errContains) {
+				t.Errorf("NewRegistry() error = %v, want it to contain %q", err, tt.errContains)
 			}
 			if !tt.wantErr && registry == nil {
 				t.Error("Expected registry to be non-nil")

@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"os/signal"
 	"runtime/debug"
@@ -252,6 +253,19 @@ func (mainContext *MainContext) Fin() {
 	mainContext.Statistics.PrintAll()
 }
 
+// waitHostURL rejects a -wait-host value the HTTP client can never request: one url.Parse refuses or one with no host.
+func waitHostURL(host string) (string, error) {
+	completedURL := fmt.Sprintf("http://%s/completed", host)
+	u, err := url.Parse(completedURL)
+	if err != nil {
+		return "", fmt.Errorf("invalid -wait-host: %w", err)
+	}
+	if u.Host == "" {
+		return "", fmt.Errorf("invalid -wait-host: no host in %q", host)
+	}
+	return completedURL, nil
+}
+
 func main() {
 	// Testing with simultaneous transmission to 30 peers showed that memory usage significantly decreases at GCPercent.
 	// Reducing GCPercent further decreases memory usage but affects transmission speed.
@@ -278,12 +292,17 @@ func main() {
 
 	if *flagWaitHost != "" {
 		err := func() error {
+			completedURL, err := waitHostURL(*flagWaitHost)
+			if err != nil {
+				return err
+			}
+
 			// Retry until /completed returns 200
 			t0 := time.Now()
 			ticker := time.NewTicker(constants.PeerWaitDuration)
 			defer ticker.Stop()
 			for ; time.Since(t0) < *flagWaitHostTimeout; <-ticker.C {
-				_, err := p2pcpHttp.Request(fmt.Sprintf("http://%s/completed", *flagWaitHost))
+				_, err := p2pcpHttp.Request(completedURL)
 				if err == nil {
 					return nil
 				}

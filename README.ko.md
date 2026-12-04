@@ -85,7 +85,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-help` (bool, 기본 false): 요약 사용법 출력.
 
 ### 대기/종료
-- `-wait-host` (string): 대상 `host:port`의 `/completed`가 200을 반환할 때까지 대기.
+- `-wait-host` (string): 대상 `host:port`(IPv6는 `[addr]:port`)의 `/completed`가 200을 반환할 때까지 대기.
 - `-wait-host-timeout` (duration, 기본 10m): `-wait-host` 타임아웃.
 - `-exit-complete` (bool, 기본 false): 모든 전송 완료 즉시 종료.
 
@@ -104,8 +104,8 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-listen-addr` (string, 기본 `0.0.0.0:10090`): 서버 바인딩 주소.
 
 ### 디스커버리
-- `-peer-list` (string): 정적 피어 목록 `host:port,host:port`. 동적 제공자와 병합됨.
-- `-peer-list-url` (string): CSV(`host:port,host:port`)를 반환하는 HTTP 엔드포인트. 주기적 폴링. SRV/A와 상호 배타적.
+- `-peer-list` (string): 정적 피어 목록 `host:port,host:port`(IPv6는 `[addr]:port`). 동적 제공자와 병합됨.
+- `-peer-list-url` (string): CSV(`host:port,host:port`, IPv6는 `[addr]:port`)를 반환하는 HTTP 엔드포인트. 주기적 폴링. SRV/A와 상호 배타적.
 - `-peer-list-srv` (string): DNS SRV 레코드 조회 (여러 피어 반환, 포트 정보 포함). 주기적 폴링. URL/A와 상호 배타적.
 - `-peer-list-a` (string): DNS A 레코드 조회 (여러 IP 반환, 고정 포트 10090). 주기적 폴링. URL/SRV와 상호 배타적.
 - `-peer-list-dns-server` (string): A/SRV 조회용 커스텀 DNS 서버 (예: 8.8.8.8:53).
@@ -144,7 +144,7 @@ p2pcp는 `-peer-registry-heartbeat-url`로 지정된 엔드포인트에 주기�
 
 **CLI 옵션**
 - `-peer-registry-heartbeat-url` (string): heartbeat를 POST할 엔드포인트 URL.
-- `-peer-registry-self-endpoint` (string): 외부에서 이 피어에 접속 가능한 `host:port`.
+- `-peer-registry-self-endpoint` (string): 외부에서 이 피어에 접속 가능한 `host:port`(IPv6는 `[addr]:port`).
 - `-peer-registry-heartbeat-interval` (duration, 기본 5s): heartbeat 전송 주기.
 - `-peer-registry-timeout` (duration, 기본 3s): 레지스트리 요청 타임아웃.
 
@@ -174,7 +174,7 @@ p2pcp는 `-peer-registry-heartbeat-url`로 지정된 엔드포인트에 주기�
 - `/chunk/{index}`: 청크 데이터 전송 (압축 옵션 지원)
 
 ## 설치 / 빌드
-- 요구 사항: Go 1.24+
+- 요구 사항: Go 1.27+
 ```bash
 make            # 정적 바이너리 (기본)
 make dynamic    # 동적 바이너리 (시스템 NSS/DNS 연동이 필요한 환경용)
