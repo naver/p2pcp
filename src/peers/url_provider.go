@@ -56,8 +56,9 @@ func (p *URLProvider) GetPeers(ctx context.Context) ([]string, error) {
 	for _, peer := range raw {
 		normalized, err := normalizePeerAddress(peer, p.defaultPort)
 		if err != nil {
-			utils.ErrorPrintf("Invalid peer address: %s", peer)
-			return nil, err
+			// One bad entry must not drop the rest of the list, including the -peer-list peers merged into it.
+			utils.ErrorPrintf("Skipping peer %q from -peer-list-url: %s", peer, err.Error())
+			continue
 		}
 		peers = append(peers, normalized)
 	}
