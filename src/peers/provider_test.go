@@ -51,6 +51,11 @@ func TestNormalizePeerAddress(t *testing.T) {
 			want:  fmt.Sprint("[FF01:0:0:0:0:0:0:2]:", DefaultPort),
 		},
 		{
+			name:  "compressed ipv6 without brackets",
+			input: "::1",
+			want:  fmt.Sprint("[::1]:", DefaultPort),
+		},
+		{
 			name:  "ipv6 with brackets",
 			input: "[FF01:0:0:0:0:0:0:2]",
 			want:  fmt.Sprint("[FF01:0:0:0:0:0:0:2]:", DefaultPort),
@@ -119,6 +124,18 @@ func TestNormalizePeerAddress(t *testing.T) {
 			input:       "http:///path",
 			wantErr:     true,
 			errContains: "empty host",
+		},
+		{
+			name:        "http scheme with unbracketed ipv6",
+			input:       "http://ff01::2",
+			wantErr:     true,
+			errContains: "invalid peer address",
+		},
+		{
+			name:        "host with extra colons",
+			input:       "localhost:1:2",
+			wantErr:     true,
+			errContains: "invalid peer address",
 		},
 	}
 

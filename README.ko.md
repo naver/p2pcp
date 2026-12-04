@@ -174,7 +174,7 @@ p2pcp는 `-peer-registry-heartbeat-url`로 지정된 엔드포인트에 주기�
 - `/chunk/{index}`: 청크 데이터 전송 (압축 옵션 지원)
 
 ## 설치 / 빌드
-- 요구 사항: Go 1.24+
+- 요구 사항: Go 1.27+
 ```bash
 make            # 정적 바이너리 (기본)
 make dynamic    # 동적 바이너리 (시스템 NSS/DNS 연동이 필요한 환경용)

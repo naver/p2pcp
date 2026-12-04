@@ -176,7 +176,7 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 - `/chunk/{index}`: Chunk data transfer with optional compression
 
 ## Install / build
-- Requirement: Go 1.24+
+- Requirement: Go 1.27+
 ```bash
 make            # static binary (default)
 make dynamic    # dynamic binary (for environments requiring system NSS/DNS)
