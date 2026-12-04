@@ -150,7 +150,7 @@ p2pcp는 `-peer-registry-heartbeat-url`로 지정된 엔드포인트에 주기�
 
 ### 경로
 - `-src` (string): 소스 경로(`local:/path` 또는 `/path`).
-- `-dst` (string): 대상 경로(로컬 경로). 미지정 시 시드 모드.
+- `-dst` (string): 대상 경로(로컬 경로). `-src`가 없으면 필수. `-src`만 지정하면 시드 모드.
 
 ### 타임아웃/동기화
 - `-transfer-idle-timeout` (duration, 기본 30s, 0=무한대): 전송 유휴 타임아웃.

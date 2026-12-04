@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"net"
@@ -71,7 +72,7 @@ var (
 
 	// Group: Paths
 	flagSrc = flag.String("src", "", "Source path (local:/path or /path).")
-	flagDst = flag.String("dst", "", "Destination path (local path). Omit for seed-only mode.")
+	flagDst = flag.String("dst", "", "Destination path (local path). Required unless -src is set. With -src set, omit it for seed-only mode.")
 
 	// Group: Timeouts/Synchronization
 	flagTransferIdleTimeout       = flag.Duration("transfer-idle-timeout", 30*time.Second, "Timeout for idle transfers before treating them as failed. Set to 0 to wait indefinitely.")
@@ -179,6 +180,10 @@ func (mainContext *MainContext) Init(ctx context.Context) error {
 	mainContext.Dst, err = dstFactory.Create()
 	if err != nil {
 		return fmt.Errorf("failed to create destination storage: %s", err.Error())
+	}
+
+	if mainContext.Src == nil && mainContext.Dst == nil {
+		return errors.New("-dst is required unless -src is set")
 	}
 
 	if mainContext.Src != nil && mainContext.Dst == nil {
