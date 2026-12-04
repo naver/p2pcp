@@ -1,6 +1,12 @@
-# p2pcp
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/p2pcp_logo_dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/p2pcp_logo_light.svg">
+    <img alt="p2pcp" src="docs/assets/p2pcp_logo_light.svg" width="320">
+  </picture>
+</h1>
 
-[![Website](https://img.shields.io/badge/site-naver.github.io%2Fp2pcp-38bdf8?style=flat-square)](https://naver.github.io/p2pcp/)
+[![Website](https://img.shields.io/badge/site-naver.github.io%2Fp2pcp-1d9e75?style=flat-square)](https://naver.github.io/p2pcp/)
 
 High-performance P2P file replication and distribution tool. Distribute a single data source to many nodes concurrently, efficiently, and reliably.
 
