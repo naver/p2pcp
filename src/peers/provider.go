@@ -106,19 +106,21 @@ func normalizePeerAddress(raw string, defaultPort int) (string, error) {
 		return "", errors.New("empty peer address")
 	}
 
-	// Remove scheme using url.Parse (handles mixed case like HTTP://, Https://)
-	// Note: url.Parse may fail for inputs like "127.0.0.1:8080" (colon in first path segment),
-	// so we only process when parsing succeeds AND scheme is http/https.
-	parsed, err := url.Parse(s)
-	if err == nil && (parsed.Scheme == "http" || parsed.Scheme == "https") {
+	// The scheme is matched as text because url.Parse reads "host:1234" as scheme "host".
+	if scheme, _, ok := strings.Cut(s, "://"); ok && (strings.EqualFold(scheme, "http") || strings.EqualFold(scheme, "https")) {
+		parsed, err := url.Parse(s)
+		if err != nil {
+			return "", fmt.Errorf("invalid peer address: %s", err.Error())
+		}
 		if parsed.Host == "" {
 			return "", errors.New("empty host in URL")
 		}
-		// Reconstruct without scheme: Host + Path
-		s = parsed.Host
-		if parsed.Path != "" {
-			s += parsed.Path
-		}
+		s = parsed.Host + parsed.Path
+	}
+
+	// url.Parse rejects colons outside brackets, so a bare IPv6 address never reaches it.
+	if strings.Contains(s, ":") && net.ParseIP(s) != nil {
+		return net.JoinHostPort(s, fmt.Sprintf("%d", defaultPort)), nil
 	}
 
 	// Verify the ability to create a valid URL.
