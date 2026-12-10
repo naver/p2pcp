@@ -17,10 +17,10 @@ const DNSLookupTimeout = 2 * time.Second
 const PeerWaitDuration = 200 * time.Millisecond
 
 // Maximum number of concurrent transfer jobs allowed per peer.
-const MaxPeerNumConcurrent = 16
+const MaxPeerNumConcurrent = 1024
 
 // Maximum number of concurrent transfer jobs allowed for local operations.
-const MaxLocalNumConcurrent = 16
+const MaxLocalNumConcurrent = 1024
 
 // Maximum size of a peer-to-peer transfer unit.
 const MaxChunkSize = 134217728

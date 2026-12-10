@@ -44,7 +44,9 @@ func NewHttpClient(maxConnsPerHost int) *HttpClient {
 		client: http.Client{
 			Transport: &http.Transport{
 				MaxConnsPerHost: maxConnsPerHost,
-				IdleConnTimeout: constants.HttpIdleConnTimeout,
+				// The default of 2 would close connections that concurrent jobs reuse right away.
+				MaxIdleConnsPerHost: maxConnsPerHost,
+				IdleConnTimeout:     constants.HttpIdleConnTimeout,
 				Dial: (&net.Dialer{
 					Timeout: constants.HttpConnectTimeout,
 				}).Dial,

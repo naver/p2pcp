@@ -67,8 +67,8 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 
 ## 성능 튜닝 팁
 - 동시성
-  - `-peer-num-concurrent`: 피어별 동시 전송 작업 수(기본 2, 1~16)
-  - `-local-num-concurrent`: 로컬 동시 작업 수(기본 1, 1~16)
+  - `-peer-num-concurrent`: 피어별 동시 전송 작업 수(기본 2, 1~1024)
+  - `-local-num-concurrent`: 로컬 동시 작업 수(기본 1, 1~1024)
 - 압축: `-compress-type`은 `none|zstd`. WAN/저대역에서는 zstd가 유리할 수 있습니다.
 - 청크 크기: `-chunk-size` 기본 16MiB. 8MiB~128MiB 범위에서 워크로드, 네트워크, 메모리 상황에 맞춰 조정하세요. (최대 128MiB)
 - 파일 그룹화: `-files-per-chunk`로 청크당 최대 파일 수를 제어합니다(기본 5)
@@ -90,8 +90,8 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-exit-complete` (bool, 기본 false): 모든 전송 완료 즉시 종료.
 
 ### 동시성/압축/청크/검증/후처리 커맨드
-- `-peer-num-concurrent` (int, 기본 2, 1~16): 피어별 동시 전송 작업 수.
-- `-local-num-concurrent` (int, 기본 1, 1~16): 로컬 동시 작업 수.
+- `-peer-num-concurrent` (int, 기본 2, 1~1024): 피어별 동시 전송 작업 수. 청크 요청 하나는 20초가 지나면 끊기고 동시에 도는 요청은 대역폭을 나눠 쓰므로, 네트워크에 비해 값이 크면 빨라지지 않고 모든 요청이 20초 안에 끝나지 못합니다.
+- `-local-num-concurrent` (int, 기본 1, 1~1024): 로컬 동시 작업 수.
 - `-compress-type` (string, 기본 `none`, {none,zstd}): 네트워크 압축.
 - `-chunk-size` (int64, 기본 16777216=16MiB, 최대 134217728=128MiB): 전송 청크 크기(바이트 단위).
 - `-files-per-chunk` (int, 기본 5): 청크당 최대 파일 수.
