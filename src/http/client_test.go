@@ -8,9 +8,12 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -373,5 +376,43 @@ func TestHttpClient_WantDigest(t *testing.T) {
 
 	if receivedDigest != "xxh3" {
 		t.Errorf("Expected 'xxh3', got '%s'", receivedDigest)
+	}
+}
+
+func TestHttpClient_ReusesConnectionsOfConcurrentRequests(t *testing.T) {
+	var newConns atomic.Int32
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Keep the requests in flight together so each needs its own connection.
+		time.Sleep(50 * time.Millisecond)
+		w.Write([]byte("ok"))
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			newConns.Add(1)
+		}
+	}
+	server.Start()
+	defer server.Close()
+
+	const concurrency = 8
+	client := NewHttpClient(concurrency)
+	for round := 0; round < 2; round++ {
+		var wg sync.WaitGroup
+		for i := 0; i < concurrency; i++ {
+			wg.Add(1)
+			go func() {
+				defer wg.Done()
+				if _, err := client.RequestBody(server.URL); err != nil {
+					t.Errorf("RequestBody failed: %v", err)
+				}
+			}()
+		}
+		wg.Wait()
+		// Let the transport take the finished connections back before the next round.
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	if got := newConns.Load(); got != concurrency {
+		t.Errorf("Expected %d connections for two rounds, got %d", concurrency, got)
 	}
 }
