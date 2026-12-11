@@ -8,6 +8,8 @@ set -eu
 ARCHES="${ARCHES:-amd64 arm64}"
 GO_LICENSES_VERSION="${GO_LICENSES_VERSION:-v1.6.0}"
 GO="${GO:-go}"
+# The musl the Dockerfile builder links statically. The image build fails if it differs.
+MUSL_VERSION=1.2.6
 
 cd "$(dirname "$0")/../src"
 
@@ -46,9 +48,15 @@ facebook/zstd (statically linked via gozstd v1.23.2)
 Dual-licensed under BSD-3-Clause OR GPLv2 (BSD-3-Clause selected)
 https://github.com/facebook/zstd
 
-musl (1.2.6)
+EOF
+
+cat <<EOF
+musl (${MUSL_VERSION})
 Licensed under the MIT License
-https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT?h=v1.2.6
+https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT?h=v${MUSL_VERSION}
+EOF
+
+cat <<'EOF'
 
 
 -------------------------------------------------------------------------------
