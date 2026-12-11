@@ -11,13 +11,16 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="icon" type="image/svg+xml" href="./assets/p2pcp_logo_symbol.svg" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <nav class="nav">
     <a class="brand" href="#top">
-      <span class="brand-mark">⇄</span>
-      <span>p2pcp</span>
+      <picture>
+        <source media="(prefers-color-scheme: light)" srcset="./assets/p2pcp_logo_light.svg" />
+        <img class="brand-logo" src="./assets/p2pcp_logo_dark.svg" alt="p2pcp" />
+      </picture>
     </a>
     <div class="nav-links">
       <a href="#how">How it works</a>
@@ -31,7 +34,7 @@
     <div class="hero-inner">
       <div class="badges">
         <a class="badge-shield" href="https://github.com/naver/p2pcp/releases/latest" aria-label="Latest release">
-          <img src="https://img.shields.io/github/v/release/naver/p2pcp?style=flat-square&label=release&color=38bdf8&labelColor=131a36" alt="Latest release" />
+          <img src="https://img.shields.io/github/v/release/naver/p2pcp?style=flat-square&label=release&color=0f6e56&labelColor=161616" alt="Latest release" />
         </a>
         <span class="badge">Apache-2.0</span>
         <span class="badge">by NAVER</span>
@@ -76,14 +79,8 @@
           <p>Every node pulls from one storage. Bandwidth divides as nodes pile on.</p>
         </figcaption>
         <svg viewBox="0 0 320 220" class="diagram" aria-hidden="true">
-          <defs>
-            <radialGradient id="srcGrad" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stop-color="#475569" />
-              <stop offset="100%" stop-color="#1e293b" />
-            </radialGradient>
-          </defs>
           <!-- links (bottom layer) -->
-          <g stroke="#475569" stroke-width="1.2" fill="none">
+          <g stroke="var(--text-dim)" stroke-opacity="0.55" stroke-width="1.2" fill="none">
             <line x1="160" y1="110" x2="60"  y2="55"  />
             <line x1="160" y1="110" x2="160" y2="30"  />
             <line x1="160" y1="110" x2="260" y2="55"  />
@@ -92,7 +89,7 @@
             <line x1="160" y1="110" x2="260" y2="165" />
           </g>
           <!-- peripheral nodes -->
-          <g fill="#0f172a" stroke="#334155">
+          <g fill="var(--bg)" stroke="var(--text-dim)" stroke-width="2">
             <circle cx="60"  cy="55"  r="13" />
             <circle cx="160" cy="30"  r="13" />
             <circle cx="260" cy="55"  r="13" />
@@ -101,7 +98,7 @@
             <circle cx="260" cy="165" r="13" />
           </g>
           <!-- source (top layer, covers the links) -->
-          <circle cx="160" cy="110" r="26" fill="url(#srcGrad)" stroke="#64748b" />
+          <circle cx="160" cy="110" r="26" fill="var(--text-dim)" />
           <text x="160" y="115" text-anchor="middle" class="diagram-label">SRC</text>
         </svg>
       </figure>
@@ -303,10 +300,12 @@
 
   <footer class="footer">
     <div class="footer-inner">
-      <div>
-        <span class="brand-mark">⇄</span>
-        <strong>p2pcp</strong>
-        <span class="muted">· Apache-2.0 · © NAVER Corp.</span>
+      <div class="footer-brand">
+        <picture>
+          <source media="(prefers-color-scheme: light)" srcset="./assets/p2pcp_logo_light.svg" />
+          <img class="footer-logo" src="./assets/p2pcp_logo_dark.svg" alt="p2pcp" />
+        </picture>
+        <span class="muted">Apache-2.0 · © NAVER Corp.</span>
       </div>
       <div class="footer-links">
         <a href="https://github.com/naver/p2pcp">GitHub</a>
