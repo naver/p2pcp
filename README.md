@@ -96,7 +96,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-local-num-concurrent` (int, default 1, 1–16): Concurrent local jobs.
 - `-compress-type` (string, default `none`, {none,zstd}): Network compression.
 - `-chunk-size` (int64, default 16777216=16MiB, max 134217728=128MiB): Chunk size in bytes.
-- `-files-per-chunk` (int, default 5): Maximum number of files per chunk.
+- `-files-per-chunk` (int, default 5, min 1): Maximum number of files per chunk. A value other than the default is also sent as the `X-Files-Per-Chunk` request header.
 - `-verify-on-complete` (bool, default false): Verify hashes after all transfers.
 - `-execute-on-complete` (string): Command on all-files complete. Templates: `%{elapsed_time}`, `%{file_count}`, `%{total_file_size}`.
 - `-execute-on-each-file-complete` (string): Command on each-file complete. Templates: `%{file_path}`, `%{file_size}`.

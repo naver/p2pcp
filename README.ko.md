@@ -94,7 +94,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-local-num-concurrent` (int, 기본 1, 1~16): 로컬 동시 작업 수.
 - `-compress-type` (string, 기본 `none`, {none,zstd}): 네트워크 압축.
 - `-chunk-size` (int64, 기본 16777216=16MiB, 최대 134217728=128MiB): 전송 청크 크기(바이트 단위).
-- `-files-per-chunk` (int, 기본 5): 청크당 최대 파일 수.
+- `-files-per-chunk` (int, 기본 5, 최소 1): 청크당 최대 파일 수. 기본값이 아니면 `X-Files-Per-Chunk` 요청 헤더로도 보냅니다.
 - `-verify-on-complete` (bool, 기본 false): 전체 완료 후 해시 검증 수행.
 - `-execute-on-complete` (string): 전체 완료 시 실행할 커맨드. 템플릿: `%{elapsed_time}`, `%{file_count}`, `%{total_file_size}`.
 - `-execute-on-each-file-complete` (string): 파일 완료 시 실행. 템플릿: `%{file_path}`, `%{file_size}`.

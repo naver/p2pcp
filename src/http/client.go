@@ -11,11 +11,14 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/naver/p2pcp/constants"
 )
+
+const FilesPerChunkHeader = "X-Files-Per-Chunk"
 
 type HttpClient struct {
 	client http.Client
@@ -99,6 +102,11 @@ func (httpClient *HttpClient) request(ctx context.Context, url string, options .
 
 	if cfg.contentType != "" {
 		request.Header.Set("Content-Type", cfg.contentType)
+	}
+
+	// A seeder that splits chunks itself assumes the default when the header is absent.
+	if cfg.filesPerChunk > 0 && cfg.filesPerChunk != constants.DefaultFilesPerChunk {
+		request.Header.Set(FilesPerChunkHeader, strconv.Itoa(cfg.filesPerChunk))
 	}
 
 	switch cfg.acceptEncodingType {

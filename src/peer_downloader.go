@@ -142,6 +142,7 @@ func (downloader *PeerDownloader) verifyChecksum() (bool, error) {
 	content, err := downloader.HttpClient.RequestBody(
 		fmt.Sprintf("http://%s/manifest/checksum", downloader.Host),
 		p2pcpHttp.WithExpectedContentType("text/plain"),
+		p2pcpHttp.WithFilesPerChunk(*flagMaxFileCountPerChunk),
 	)
 	if err != nil {
 		return false, err
@@ -179,6 +180,7 @@ func (downloader *PeerDownloader) RequestDownload(chunkIndex int, withChecksum b
 	options := []p2pcpHttp.Option{
 		p2pcpHttp.WithAcceptEncodingType(*flagCompressType),
 		p2pcpHttp.WithExpectedContentType("application/octet-stream"),
+		p2pcpHttp.WithFilesPerChunk(*flagMaxFileCountPerChunk),
 	}
 
 	if withChecksum {

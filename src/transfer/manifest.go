@@ -75,6 +75,7 @@ func (manifest *Manifest) getManifestFromPeer(peerHost string, maxFileCountPerCh
 	content, err := p2pcpHttp.Request(
 		fmt.Sprintf("http://%s/manifest", peerHost),
 		p2pcpHttp.WithExpectedContentType("application/json"),
+		p2pcpHttp.WithFilesPerChunk(maxFileCountPerChunk),
 	)
 	if err != nil {
 		return nil, err

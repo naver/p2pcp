@@ -25,6 +25,9 @@ const MaxLocalNumConcurrent = 16
 // Maximum size of a peer-to-peer transfer unit.
 const MaxChunkSize = 134217728
 
+// Default maximum number of files grouped into one chunk.
+const DefaultFilesPerChunk = 5
+
 // Default port for the HTTP server.
 const DefaultPort = 10090
 

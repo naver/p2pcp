@@ -45,7 +45,7 @@ var (
 	flagPeerNumConcurrent         = flag.Int("peer-num-concurrent", 2, fmt.Sprintf("Number of concurrent transfer jobs per peer (1-%d).", constants.MaxPeerNumConcurrent))
 	flagLocalNumConcurrent        = flag.Int("local-num-concurrent", 1, fmt.Sprintf("Number of concurrent local transfer jobs (1-%d).", constants.MaxLocalNumConcurrent))
 	flagCompressType              = flag.String("compress-type", p2pcpHttp.EncodingTypeNone, "Compression algorithm for network transfers. Options: none, zstd.")
-	flagMaxFileCountPerChunk      = flag.Int("files-per-chunk", 5, "Maximum count of files per chunk.")
+	flagMaxFileCountPerChunk      = flag.Int("files-per-chunk", constants.DefaultFilesPerChunk, "Maximum count of files per chunk.")
 	flagChunkSize                 = flag.Int64("chunk-size", 16777216, "Size of each transfer chunk in bytes.")
 	flagVerifyOnComplete          = flag.Bool("verify-on-complete", false, "Verify file integrity by comparing hash values after all files are transferred.")
 	flagExecuteOnComplete         = flag.String("execute-on-complete", "", "Run command after all files complete.")
@@ -162,6 +162,10 @@ func (mainContext *MainContext) Init(ctx context.Context) error {
 
 	if (*flagChunkSize) <= 0 || (*flagChunkSize) > constants.MaxChunkSize {
 		return fmt.Errorf("invalid chunk size parameter (%d)", (*flagChunkSize))
+	}
+
+	if (*flagMaxFileCountPerChunk) <= 0 {
+		return fmt.Errorf("invalid files per chunk parameter (%d)", (*flagMaxFileCountPerChunk))
 	}
 
 	srcFactory, err := storage.NewFactory(*flagSrc)
