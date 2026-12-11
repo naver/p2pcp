@@ -74,6 +74,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - Compression: `-compress-type` is `none|zstd`. zstd can help on low-bandwidth/WAN.
 - Chunk size: `-chunk-size` default 16MiB. Tune within 8–128MiB based on your workload, network, and memory. (Max 128MiB)
 - File grouping: `-files-per-chunk` controls maximum files per chunk (default 5)
+- Write buffer: `-write-buffer-size` (default 1MiB) sets how much received data is collected before each file write. Larger buffers mean fewer writes, which helps when many jobs write to one large file. Each running job holds one buffer while it receives, so memory use can reach (number of peers x `-peer-num-concurrent` + `-local-num-concurrent`) times this size.
 - Idling/waiting/exiting: `-transfer-idle-timeout`, `-peer-wait-timeout`, and `-seed-idle-timeout`.
 - Post-processing commands: `-execute-on-complete`, `-execute-on-each-file-complete`, with `-command-timeout`.
 - Observability: use `-verbose` logs and `-statistics` summary.
@@ -97,6 +98,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-compress-type` (string, default `none`, {none,zstd}): Network compression.
 - `-chunk-size` (int64, default 16777216=16MiB, max 134217728=128MiB): Chunk size in bytes.
 - `-files-per-chunk` (int, default 5): Maximum number of files per chunk.
+- `-write-buffer-size` (int, default 1048576=1MiB, max 134217728=128MiB): Buffer size in bytes for writing received data to files. Each running transfer job holds one buffer. A buffer larger than the chunk size does not reduce writes further.
 - `-verify-on-complete` (bool, default false): Verify hashes after all transfers.
 - `-execute-on-complete` (string): Command on all-files complete. Templates: `%{elapsed_time}`, `%{file_count}`, `%{total_file_size}`.
 - `-execute-on-each-file-complete` (string): Command on each-file complete. Templates: `%{file_path}`, `%{file_size}`.

@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/naver/p2pcp/constants"
 	"github.com/naver/p2pcp/types"
 )
 
@@ -66,7 +67,8 @@ func NewFactory(rawURL string) (*Factory, error) {
 
 func (f *Factory) Create(options ...Option) (Storage, error) {
 	config := Config{
-		path: f.storagePath,
+		path:            f.storagePath,
+		writeBufferSize: constants.DefaultWriteBufferSize,
 	}
 	for _, option := range options {
 		option(&config)
@@ -77,7 +79,7 @@ func (f *Factory) Create(options ...Option) (Storage, error) {
 		// seed-only mode: no destination storage needed
 		return nil, nil
 	case StorageTypeLocal:
-		return newLocalStorage(config.path)
+		return newLocalStorage(config.path, config.writeBufferSize)
 	case StorageTypeAppdepot:
 		return nil, fmt.Errorf("appdepot storage is not supported")
 	case StorageTypeS3:

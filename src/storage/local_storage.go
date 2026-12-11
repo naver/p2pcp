@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 
 	"github.com/naver/p2pcp/types"
@@ -17,15 +18,26 @@ import (
 
 type LocalStorage struct {
 	BaseDir string
+
+	writeBufferPool sync.Pool
 }
 
-func newLocalStorage(path string) (*LocalStorage, error) {
+func newLocalStorage(path string, writeBufferSize int) (*LocalStorage, error) {
 	if path == "" {
 		return nil, fmt.Errorf("path cannot be empty")
+	}
+	if writeBufferSize <= 0 {
+		return nil, fmt.Errorf("write buffer size must be positive: %d", writeBufferSize)
 	}
 
 	storage := LocalStorage{
 		BaseDir: path,
+		writeBufferPool: sync.Pool{
+			New: func() any {
+				buf := make([]byte, writeBufferSize)
+				return &buf
+			},
+		},
 	}
 
 	return &storage, nil
@@ -176,12 +188,26 @@ func (storage *LocalStorage) Write(name string, offset int64, size int64, reader
 		}
 	}()
 
-	_, err = f.Seek(offset, io.SeekStart)
-	if err != nil {
-		return 0, err
+	// ext4 and XFS hold the inode lock exclusively during each buffered write, so fewer, larger writes make jobs on one file wait less.
+	bufPtr := storage.writeBufferPool.Get().(*[]byte)
+	defer storage.writeBufferPool.Put(bufPtr)
+	buf := *bufPtr
+
+	for n < size {
+		m, rerr := io.ReadFull(reader, buf[:min(int64(len(buf)), size-n)])
+		if m > 0 {
+			w, werr := f.WriteAt(buf[:m], offset+n)
+			n += int64(w)
+			if werr != nil {
+				return n, werr
+			}
+		}
+		if rerr != nil {
+			return n, rerr
+		}
 	}
 
-	return io.CopyN(f, reader, size)
+	return n, nil
 }
 
 func (storage *LocalStorage) GetReader(name string, offset int64, size int64) (io.ReadCloser, error) {

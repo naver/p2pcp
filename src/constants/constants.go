@@ -25,6 +25,9 @@ const MaxLocalNumConcurrent = 16
 // Maximum size of a peer-to-peer transfer unit.
 const MaxChunkSize = 134217728
 
+// Default size of the buffer that collects received data before writing it to a file.
+const DefaultWriteBufferSize = 1048576
+
 // Default port for the HTTP server.
 const DefaultPort = 10090
 

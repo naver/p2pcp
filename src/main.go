@@ -47,6 +47,7 @@ var (
 	flagCompressType              = flag.String("compress-type", p2pcpHttp.EncodingTypeNone, "Compression algorithm for network transfers. Options: none, zstd.")
 	flagMaxFileCountPerChunk      = flag.Int("files-per-chunk", 5, "Maximum count of files per chunk.")
 	flagChunkSize                 = flag.Int64("chunk-size", 16777216, "Size of each transfer chunk in bytes.")
+	flagWriteBufferSize           = flag.Int("write-buffer-size", constants.DefaultWriteBufferSize, "Size of the buffer in bytes that collects received data before writing it to a file. Each running transfer job holds one buffer, up to (peers x -peer-num-concurrent + -local-num-concurrent) buffers.")
 	flagVerifyOnComplete          = flag.Bool("verify-on-complete", false, "Verify file integrity by comparing hash values after all files are transferred.")
 	flagExecuteOnComplete         = flag.String("execute-on-complete", "", "Run command after all files complete.")
 	flagExecuteOnEachFileComplete = flag.String("execute-on-each-file-complete", "", "Run command after each file completes.")
@@ -92,7 +93,7 @@ func printGroupedUsage() {
 	groups := []group{
 		{title: "Version/Logging/Statistics", flags: []string{"version", "verbose", "statistics", "help"}},
 		{title: "Wait/Exit", flags: []string{"wait-host", "wait-host-timeout", "exit-complete"}},
-		{title: "Concurrency/Compression/Chunk/Verification/Command", flags: []string{"peer-num-concurrent", "local-num-concurrent", "compress-type", "chunk-size", "files-per-chunk", "verify-on-complete", "execute-on-complete", "execute-on-each-file-complete", "command-timeout"}},
+		{title: "Concurrency/Compression/Chunk/Verification/Command", flags: []string{"peer-num-concurrent", "local-num-concurrent", "compress-type", "chunk-size", "files-per-chunk", "write-buffer-size", "verify-on-complete", "execute-on-complete", "execute-on-each-file-complete", "command-timeout"}},
 		{title: "Networking", flags: []string{"listen-addr"}},
 		{title: "Discovery", flags: []string{"peer-list", "peer-list-url", "peer-list-srv", "peer-list-a", "peer-list-dns-server", "peer-list-poll-interval", "peer-wait-timeout"}},
 		{title: "External Registry", flags: []string{"peer-registry-heartbeat-url", "peer-registry-self-endpoint", "peer-registry-heartbeat-interval", "peer-registry-timeout"}},
@@ -164,6 +165,10 @@ func (mainContext *MainContext) Init(ctx context.Context) error {
 		return fmt.Errorf("invalid chunk size parameter (%d)", (*flagChunkSize))
 	}
 
+	if (*flagWriteBufferSize) <= 0 || (*flagWriteBufferSize) > constants.MaxChunkSize {
+		return fmt.Errorf("invalid write buffer size parameter (%d)", (*flagWriteBufferSize))
+	}
+
 	srcFactory, err := storage.NewFactory(*flagSrc)
 	if err != nil {
 		return fmt.Errorf("failed to create source factory: %s", err.Error())
@@ -177,7 +182,7 @@ func (mainContext *MainContext) Init(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("failed to create destination factory: %s", err.Error())
 	}
-	mainContext.Dst, err = dstFactory.Create()
+	mainContext.Dst, err = dstFactory.Create(storage.WithWriteBufferSize(*flagWriteBufferSize))
 	if err != nil {
 		return fmt.Errorf("failed to create destination storage: %s", err.Error())
 	}
