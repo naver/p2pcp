@@ -1,5 +1,6 @@
 # Build output
 p2pcp
+dist/
 
 # Coverage
 src/coverage.md

@@ -14,15 +14,8 @@ RUN musl=$(apk list -I musl | sed -n 's/^musl-\([^-]*\)-r[0-9]* .*/\1/p') && gre
     { echo "NOTICE does not list musl (${musl}), the version linked into the binary."; exit 1; }
 
 # =============================================================================
-# Binary stage (make image-binary), the binary shipped in the release archives
-# =============================================================================
-FROM scratch AS binary
-COPY --from=builder /workspace/p2pcp /
-
-# =============================================================================
 # Runtime stage
 # =============================================================================
-# Keep this stage last so a plain docker build produces the image.
 FROM alpine:3.25@sha256:c0842bd71f735671dfed8716632d34c9774e108e836aaae37b7109f30ad238e1
 COPY --from=builder /workspace/p2pcp /usr/bin/
 COPY LICENSE NOTICE /usr/share/doc/p2pcp/

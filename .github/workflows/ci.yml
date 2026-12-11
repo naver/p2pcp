@@ -38,6 +38,10 @@ jobs:
       - name: Check NOTICE
         run: make notice-check
 
+      # The README's default build. Release binaries come from the image job.
+      - name: Build
+        run: make
+
       - name: Unit tests
         run: |
           # Run tests as non-root user to properly test file permission handling
@@ -57,7 +61,7 @@ jobs:
             ## Test coverage
 
       - name: Update coverage report to PR
-        # A fork PR gets a read-only token, so commenting would fail the job and skip the e2e tests.
+        # A fork PR gets a read-only token, so commenting would fail the job.
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: peter-evans/create-or-update-comment@v5
         with:
@@ -118,8 +122,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v6
 
-      - name: Build image
-        run: make image BUILD_VERSION="${BUILD_SHA:0:7}"
+      - name: Build image and export binary
+        run: make image-binary BUILD_VERSION="${BUILD_SHA:0:7}"
         shell: bash
 
       - name: Verify image
@@ -133,16 +137,12 @@ jobs:
             exit 1
           fi
 
-      - name: Export binary
-        run: make image-binary BUILD_VERSION="${BUILD_SHA:0:7}"
-        shell: bash
-
       # Run on the host, outside the image, as users of the release archive do.
       - name: Verify binary
         shell: bash
         run: |
           expected="p2pcp-$(make -s print-version)+${BUILD_SHA:0:7}"
-          actual=$(./p2pcp -version 2>&1)
+          actual=$(dist/p2pcp -version 2>&1)
           echo "$actual"
           if [ "$actual" != "$expected" ]; then
             echo "::error::binary reports '$actual', expected '$expected'"
@@ -153,7 +153,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: p2pcp-binary-${{ matrix.arch }}
-          path: p2pcp
+          path: dist/p2pcp
 
   e2e-k8s:
     runs-on: ubuntu-latest

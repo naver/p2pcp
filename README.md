@@ -181,7 +181,7 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 make                # static binary (default)
 make dynamic        # dynamic binary (for environments requiring system NSS/DNS)
 make image          # container image p2pcp:latest for the host platform
-make image-binary   # static binary built with musl in the image build, as in the release archives
+make image-binary   # image, plus its binary in dist/p2pcp (musl static, built like the release archives)
 ```
 
 ### Container image
