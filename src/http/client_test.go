@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/naver/p2pcp/constants"
 )
 
 func TestNewContextReadCloser(t *testing.T) {
@@ -129,6 +131,28 @@ func TestHttpClient_Request(t *testing.T) {
 		}
 		if string(data) != "response body" {
 			t.Errorf("Expected 'response body', got '%s'", data)
+		}
+	})
+
+	t.Run("files per chunk header", func(t *testing.T) {
+		received := []string{}
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			received = append(received, r.Header.Get(FilesPerChunkHeader))
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		client := NewHttpClient(10)
+		for _, options := range [][]Option{{WithFilesPerChunk(9999)}, {WithFilesPerChunk(constants.DefaultFilesPerChunk)}, nil} {
+			_, reader, err := client.Request(server.URL, options...)
+			if err != nil {
+				t.Fatalf("Request failed: %v", err)
+			}
+			reader.Close()
+		}
+
+		if len(received) != 3 || received[0] != "9999" || received[1] != "" || received[2] != "" {
+			t.Errorf("Expected [9999 \"\" \"\"], got %q", received)
 		}
 	})
 

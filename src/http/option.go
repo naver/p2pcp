@@ -15,6 +15,7 @@ type config struct {
 	expectedContentType string
 	acceptEncodingType  string
 	wantDigest          string
+	filesPerChunk       int
 }
 
 func WithMethod(method string) Option {
@@ -50,5 +51,12 @@ func WithAcceptEncodingType(encodingType string) Option {
 func WithWantDigest(wantDigest string) Option {
 	return func(c *config) {
 		c.wantDigest = wantDigest
+	}
+}
+
+// WithFilesPerChunk tells a seeder that splits chunks itself to use the same files-per-chunk as this client.
+func WithFilesPerChunk(filesPerChunk int) Option {
+	return func(c *config) {
+		c.filesPerChunk = filesPerChunk
 	}
 }

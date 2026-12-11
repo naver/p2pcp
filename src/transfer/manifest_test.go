@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	p2pcpHttp "github.com/naver/p2pcp/http"
 	"github.com/naver/p2pcp/peers"
 	"github.com/naver/p2pcp/testutil"
 	"github.com/naver/p2pcp/types"
@@ -144,6 +145,22 @@ func TestNewManifest_WithPeerProvider(t *testing.T) {
 	}
 	if len(chunks) != 1 {
 		t.Errorf("Expected 1 chunk, got %d", len(chunks))
+	}
+}
+
+func TestManifest_GetManifestFromPeer_SendsFilesPerChunk(t *testing.T) {
+	received := ""
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received = r.Header.Get(p2pcpHttp.FilesPerChunkHeader)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	manifest := &Manifest{ChunkSize: 1024}
+	manifest.getManifestFromPeer(strings.TrimPrefix(server.URL, "http://"), 9999)
+
+	if received != "9999" {
+		t.Errorf("Expected %s 9999, got %q", p2pcpHttp.FilesPerChunkHeader, received)
 	}
 }
 
