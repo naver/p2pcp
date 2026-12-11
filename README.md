@@ -69,8 +69,8 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 
 ## Performance tuning
 - Concurrency
-  - `-peer-num-concurrent`: concurrent jobs per peer (default 2, range 1–16)
-  - `-local-num-concurrent`: concurrent local jobs (default 1, range 1–16)
+  - `-peer-num-concurrent`: concurrent jobs per peer (default 2, range 1–1024)
+  - `-local-num-concurrent`: concurrent local jobs (default 1, range 1–1024)
 - Compression: `-compress-type` is `none|zstd`. zstd can help on low-bandwidth/WAN.
 - Chunk size: `-chunk-size` default 16MiB. Tune within 8–128MiB based on your workload, network, and memory. (Max 128MiB)
 - File grouping: `-files-per-chunk` controls maximum files per chunk (default 5)
@@ -92,8 +92,8 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-exit-complete` (bool, default false): Exit immediately after all transfers complete.
 
 ### Concurrency/Compression/Chunk/Verification/Commands
-- `-peer-num-concurrent` (int, default 2, 1–16): Concurrent transfer jobs per peer.
-- `-local-num-concurrent` (int, default 1, 1–16): Concurrent local jobs.
+- `-peer-num-concurrent` (int, default 2, 1–1024): Concurrent transfer jobs per peer. Each chunk request times out after 20 seconds, and requests running at once share the bandwidth, so a value too high for the network makes every request time out instead of going faster.
+- `-local-num-concurrent` (int, default 1, 1–1024): Concurrent local jobs.
 - `-compress-type` (string, default `none`, {none,zstd}): Network compression.
 - `-chunk-size` (int64, default 16777216=16MiB, max 134217728=128MiB): Chunk size in bytes.
 - `-files-per-chunk` (int, default 5): Maximum number of files per chunk.
