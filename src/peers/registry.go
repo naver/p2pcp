@@ -14,6 +14,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/naver/p2pcp/constants"
 	p2pcpHttp "github.com/naver/p2pcp/http"
 	"github.com/naver/p2pcp/utils"
 )
@@ -48,6 +49,10 @@ func NewRegistry(heartbeatURL string, address string, uuid string, heartbeatInte
 	}
 	if address == "" {
 		return nil, errors.New("-peer-registry-self-endpoint is required")
+	}
+	// Other peers parse this address with normalizePeerAddress and skip it if they reject it, so reject it here first.
+	if _, err := normalizePeerAddress(address, constants.DefaultPort); err != nil {
+		return nil, fmt.Errorf("invalid -peer-registry-self-endpoint: %w", err)
 	}
 	if uuid == "" {
 		return nil, errors.New("uuid is required")
