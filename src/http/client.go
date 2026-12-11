@@ -15,6 +15,7 @@ import (
 	"sync"
 
 	"github.com/naver/p2pcp/constants"
+	"github.com/naver/p2pcp/version"
 )
 
 type HttpClient struct {
@@ -92,6 +93,8 @@ func (httpClient *HttpClient) request(ctx context.Context, url string, options .
 	if err != nil {
 		return nil, nil, err
 	}
+
+	request.Header.Set("User-Agent", version.UserAgent())
 
 	if cfg.wantDigest != "" {
 		request.Header.Set("Want-Digest", cfg.wantDigest)
