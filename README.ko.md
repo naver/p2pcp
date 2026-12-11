@@ -176,9 +176,10 @@ p2pcp는 `-peer-registry-heartbeat-url`로 지정된 엔드포인트에 주기�
 ## 설치 / 빌드
 - 요구 사항: Go 1.24+
 ```bash
-make            # 정적 바이너리 (기본)
-make dynamic    # 동적 바이너리 (시스템 NSS/DNS 연동이 필요한 환경용)
-make image      # 현재 플랫폼용 컨테이너 이미지 p2pcp:latest
+make                # 정적 바이너리 (기본)
+make dynamic        # 동적 바이너리 (시스템 NSS/DNS 연동이 필요한 환경용)
+make image          # 현재 플랫폼용 컨테이너 이미지 p2pcp:latest
+make image-binary   # 이미지를 만들고 그 안의 바이너리를 dist/p2pcp 로 꺼냄 (musl 정적, 릴리스 압축 파일과 같은 방식)
 ```
 
 ### 컨테이너 이미지

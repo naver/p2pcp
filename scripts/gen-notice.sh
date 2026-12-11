@@ -8,6 +8,8 @@ set -eu
 ARCHES="${ARCHES:-amd64 arm64}"
 GO_LICENSES_VERSION="${GO_LICENSES_VERSION:-v1.6.0}"
 GO="${GO:-go}"
+# The musl the Dockerfile builder links statically. The image build fails if it differs.
+MUSL_VERSION=1.2.6
 
 cd "$(dirname "$0")/../src"
 
@@ -46,6 +48,16 @@ facebook/zstd (statically linked via gozstd v1.23.2)
 Dual-licensed under BSD-3-Clause OR GPLv2 (BSD-3-Clause selected)
 https://github.com/facebook/zstd
 
+EOF
+
+cat <<EOF
+musl (${MUSL_VERSION})
+Licensed under the MIT License
+https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT?h=v${MUSL_VERSION}
+EOF
+
+cat <<'EOF'
+
 
 -------------------------------------------------------------------------------
 The following components are included in the container image
@@ -60,73 +72,73 @@ EOF
 cat <<'EOF'
 Base Image
 
-Image: alpine:3.21
-Digest: sha256:48b0309ca019d89d40f670aa1bc06e426dc0931948452e8491e3d65087abc07d
+Image: alpine:3.25
+Digest: sha256:c0842bd71f735671dfed8716632d34c9774e108e836aaae37b7109f30ad238e1
 Download source: docker.io/library/alpine
 
 The following components are included in this base image:
 
-alpine-baselayout (3.6.8-r1)
+alpine-baselayout (3.8.0-r0)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/5f0cd7890349e7fe11128478ac506c709805224d/main/alpine-baselayout
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/5b1304f9d08f9bd7f8780f7d0cf47f99518b6a65/main/alpine-baselayout
 
-alpine-baselayout-data (3.6.8-r1)
+alpine-baselayout-data (3.8.0-r0)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/5f0cd7890349e7fe11128478ac506c709805224d/main/alpine-baselayout
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/5b1304f9d08f9bd7f8780f7d0cf47f99518b6a65/main/alpine-baselayout
 
-alpine-keys (2.5-r0)
+alpine-keys (2.6-r0)
 Licensed under the MIT License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.21-stable/main/alpine-keys
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/3.25-stable/main/alpine-keys
 
-alpine-release (3.21.7-r0)
+alpine-release (3.25.0-r0)
 Licensed under the MIT License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/d0fb4afb42fe848ef523e006f2672ef2caf75ee1/main/alpine-base
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/9ab452d70bdd82da9bb573e02c95d5ef0ba45892/main/alpine-base
 
-apk-tools (2.14.6-r3)
+apk-tools (3.0.11-r0)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/apk-tools/-/tags/v2.14.6
+https://gitlab.alpinelinux.org/alpine/apk-tools/-/tags/v3.0.11
 
-busybox (1.37.0-r14)
+libapk (3.0.11-r0)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/284d827a2793963e6dcf88324bd1eb81adff579c/main/busybox
+https://gitlab.alpinelinux.org/alpine/apk-tools/-/tags/v3.0.11
 
-busybox-binsh (1.37.0-r14)
+busybox (1.38.0-r9)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/284d827a2793963e6dcf88324bd1eb81adff579c/main/busybox
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/670c4c332e98ff2e88db95867c088c82161d1cf5/main/busybox
 
-ssl_client (1.37.0-r14)
+busybox-binsh (1.38.0-r9)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/284d827a2793963e6dcf88324bd1eb81adff579c/main/busybox
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/670c4c332e98ff2e88db95867c088c82161d1cf5/main/busybox
 
-ca-certificates (20260413-r0)
+ssl_client (1.38.0-r9)
+Licensed under the GPL-2.0-only License
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/670c4c332e98ff2e88db95867c088c82161d1cf5/main/busybox
+
+ca-certificates-bundle (20261020-r0)
 Licensed under MPL-2.0 AND MIT
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/f4e20cbe4e1a935579988dfd8cae241d8d050a63/main/ca-certificates
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/1c5642bff0a86736a8ae3a78f13977867add64ff/main/ca-certificates
 
-ca-certificates-bundle (20260413-r0)
-Licensed under MPL-2.0 AND MIT
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/f4e20cbe4e1a935579988dfd8cae241d8d050a63/main/ca-certificates
-
-libcrypto3 (3.3.7-r0)
+libcrypto3 (3.5.10-r0)
 Licensed under the Apache-2.0 License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/8ec72d9972fac0f527a00fd5ee927f88f0895cac/main/openssl
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/50ad5d792191f346db948d0ca6614c561e3d3b4b/main/openssl
 
-libssl3 (3.3.7-r0)
+libssl3 (3.5.10-r0)
 Licensed under the Apache-2.0 License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/8ec72d9972fac0f527a00fd5ee927f88f0895cac/main/openssl
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/50ad5d792191f346db948d0ca6614c561e3d3b4b/main/openssl
 
-musl (1.2.5-r11)
+musl (1.2.6-r7)
 Licensed under the MIT License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/21cafa1183cf7501d3f1744994d221c038436e45/main/musl
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac/main/musl
 
-musl-utils (1.2.5-r11)
+musl-utils (1.2.6-r7)
 Licensed under MIT AND BSD-2-Clause AND GPL-2.0-or-later
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/21cafa1183cf7501d3f1744994d221c038436e45/main/musl
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/68e3a21a1aa6cc7d2b493f6dcf2e3489d85bccac/main/musl
 
-scanelf (1.3.8-r1)
+scanelf (1.3.11-r0)
 Licensed under the GPL-2.0-only License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/398a5aee3025ec8a4d0d761e448dc86ac777fa09/main/pax-utils
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/b52be3442ea62ff9338745ccac4792fd4c57ab46/main/pax-utils
 
-zlib (1.3.2-r0)
+zlib (1.4-r0)
 Licensed under the Zlib License
-https://gitlab.alpinelinux.org/alpine/aports/-/tree/2b38f55109add14f4f99a974c2fdf421b6b9e9e9/main/zlib
+https://gitlab.alpinelinux.org/alpine/aports/-/tree/b2950bb0ed4be3c96c018350a4d1848316bf211c/main/zlib
 EOF

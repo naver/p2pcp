@@ -38,6 +38,12 @@ dynamic: $(SRC) Makefile
 image:
 	$(CONTAINER_ENGINE) build --build-arg BUILD_VERSION=$(BUILD_VERSION) -t $(TARGET):latest .
 
+image-binary: image
+	mkdir -p dist
+	id=$$($(CONTAINER_ENGINE) create $(TARGET):latest) || exit 1; \
+	$(CONTAINER_ENGINE) cp $$id:/usr/bin/$(TARGET) dist/$(TARGET); rc=$$?; \
+	$(CONTAINER_ENGINE) rm $$id >/dev/null; exit $$rc
+
 print-version:
 	@echo $(MAJOR_VERSION).$(MINOR_VERSION).$(PATCH_VERSION)
 
@@ -111,7 +117,8 @@ e2e-k8s:
 
 clean:
 	rm $(TARGET) || true
+	rm -rf dist || true
 	rm -rf test_src test_dst || true
 	rm -f src/coverage.md || true
 
-.PHONY: dynamic image print-version fmt fmt-check test e2e e2e-local e2e-peer e2e-command e2e-k8s clean
+.PHONY: dynamic image image-binary print-version fmt fmt-check test e2e e2e-local e2e-peer e2e-command e2e-k8s clean
