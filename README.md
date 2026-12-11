@@ -178,9 +178,10 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 ## Install / build
 - Requirement: Go 1.24+
 ```bash
-make            # static binary (default)
-make dynamic    # dynamic binary (for environments requiring system NSS/DNS)
-make image      # container image p2pcp:latest for the host platform
+make                # static binary (default)
+make dynamic        # dynamic binary (for environments requiring system NSS/DNS)
+make image          # container image p2pcp:latest for the host platform
+make image-binary   # static binary built with musl in the image build, as in the release archives
 ```
 
 ### Container image

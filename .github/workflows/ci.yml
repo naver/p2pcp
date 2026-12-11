@@ -38,12 +38,6 @@ jobs:
       - name: Check NOTICE
         run: make notice-check
 
-      - name: Build
-        run: make BUILD_VERSION="${BUILD_SHA:0:7}"
-        shell: bash
-        env:
-          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-
       - name: Unit tests
         run: |
           # Run tests as non-root user to properly test file permission handling
@@ -51,12 +45,6 @@ jobs:
           useradd -m testuser
           chown testuser:testuser src
           runuser -u testuser -- make test
-
-      - name: Upload binary artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: p2pcp-binary-amd64
-          path: p2pcp
 
       - name: Find comment in PR for coverage report
         if: github.event_name == 'pull_request'
@@ -78,37 +66,10 @@ jobs:
           body-path: ./src/coverage.md
           edit-mode: replace
 
-  build-arm64:
-    runs-on: ubuntu-24.04-arm
-    container: golang:1.27
-    timeout-minutes: 10
-    steps:
-      - name: Install dependencies
-        run: |
-          apt-get update -qq && apt-get install -y -qq jq
-
-      - name: Checkout
-        uses: actions/checkout@v6
-
-      - name: Fix git safe directory
-        run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-
-      - name: Build
-        run: make BUILD_VERSION="${BUILD_SHA:0:7}"
-        shell: bash
-        env:
-          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-
-      - name: Upload binary artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: p2pcp-binary-arm64
-          path: p2pcp
-
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    needs: [ci]
+    needs: [image]
     strategy:
       fail-fast: false
       matrix:
@@ -138,7 +99,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [ubuntu-latest, ubuntu-24.04-arm]
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 15
     env:
@@ -161,6 +126,28 @@ jobs:
             echo "::error::image reports '$actual', expected '$expected'"
             exit 1
           fi
+
+      - name: Export binary
+        run: make image-binary BUILD_VERSION="${BUILD_SHA:0:7}"
+        shell: bash
+
+      # Run on the host, outside the image, as users of the release archive do.
+      - name: Verify binary
+        shell: bash
+        run: |
+          expected="p2pcp-$(make -s print-version)+${BUILD_SHA:0:7}"
+          actual=$(./p2pcp -version 2>&1)
+          echo "$actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::binary reports '$actual', expected '$expected'"
+            exit 1
+          fi
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: p2pcp-binary-${{ matrix.arch }}
+          path: p2pcp
 
   e2e-k8s:
     runs-on: ubuntu-latest

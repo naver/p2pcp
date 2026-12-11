@@ -46,6 +46,10 @@ facebook/zstd (statically linked via gozstd v1.23.2)
 Dual-licensed under BSD-3-Clause OR GPLv2 (BSD-3-Clause selected)
 https://github.com/facebook/zstd
 
+musl (1.2.6)
+Licensed under the MIT License
+https://git.musl-libc.org/cgit/musl/tree/COPYRIGHT?h=v1.2.6
+
 
 -------------------------------------------------------------------------------
 The following components are included in the container image
