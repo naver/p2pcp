@@ -104,6 +104,9 @@ func (httpClient *HttpClient) request(ctx context.Context, url string, options .
 	switch cfg.acceptEncodingType {
 	case EncodingTypeZstd:
 		request.Header.Set("Accept-Encoding", EncodingTypeZstd)
+	default:
+		// Without Accept-Encoding, net/http asks for gzip and RFC 9110 lets the server pick any coding.
+		request.Header.Set("Accept-Encoding", "identity")
 	}
 
 	response, err := httpClient.client.Do(request)
@@ -125,8 +128,14 @@ func (httpClient *HttpClient) request(ctx context.Context, url string, options .
 		return nil, nil, err
 	}
 
-	// Use only the first value.
-	encodingType := strings.TrimSpace(response.Header.Get("Content-Encoding"))
+	// Use only the first value; content codings are case-insensitive.
+	encodingType := strings.ToLower(strings.TrimSpace(response.Header.Get("Content-Encoding")))
+	switch encodingType {
+	case "", "identity", EncodingTypeZstd:
+	default:
+		response.Body.Close()
+		return nil, nil, fmt.Errorf("unsupported Content-Encoding (%s)", encodingType)
+	}
 
 	return response.Header, NewEncodingReadCloser(response.Body, encodingType), nil
 }
