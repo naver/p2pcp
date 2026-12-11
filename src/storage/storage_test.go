@@ -7,6 +7,8 @@ package storage
 import (
 	"os"
 	"testing"
+
+	"github.com/naver/p2pcp/constants"
 )
 
 func TestNewFactory_EmptyURL(t *testing.T) {
@@ -146,6 +148,43 @@ func TestFactory_Create_LocalWithPathOption(t *testing.T) {
 	}
 	if storage.GetBaseDirectory() != tmpDir {
 		t.Errorf("Expected base directory %s (from option), got %s", tmpDir, storage.GetBaseDirectory())
+	}
+}
+
+func TestFactory_Create_LocalWriteBufferSize(t *testing.T) {
+	tests := []struct {
+		name    string
+		options []Option
+		want    int
+	}{
+		{name: "default", want: constants.DefaultWriteBufferSize},
+		{name: "option", options: []Option{WithWriteBufferSize(4096)}, want: 4096},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			factory, _ := NewFactory("local:" + t.TempDir())
+			storage, err := factory.Create(tt.options...)
+			if err != nil {
+				t.Fatalf("Create failed: %v", err)
+			}
+
+			local := storage.(*LocalStorage)
+			bufPtr := local.writeBufferPool.Get().(*[]byte)
+			defer local.writeBufferPool.Put(bufPtr)
+			if got := len(*bufPtr); got != tt.want {
+				t.Errorf("write buffer size = %d, want %d", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestFactory_Create_LocalInvalidWriteBufferSize(t *testing.T) {
+	factory, _ := NewFactory("local:" + t.TempDir())
+	_, err := factory.Create(WithWriteBufferSize(0))
+	const want = "write buffer size must be positive: 0"
+	if err == nil || err.Error() != want {
+		t.Fatalf("Create() error = %v, want %q", err, want)
 	}
 }
 

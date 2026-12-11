@@ -72,6 +72,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - 압축: `-compress-type`은 `none|zstd`. WAN/저대역에서는 zstd가 유리할 수 있습니다.
 - 청크 크기: `-chunk-size` 기본 16MiB. 8MiB~128MiB 범위에서 워크로드, 네트워크, 메모리 상황에 맞춰 조정하세요. (최대 128MiB)
 - 파일 그룹화: `-files-per-chunk`로 청크당 최대 파일 수를 제어합니다(기본 5)
+- 쓰기 버퍼: `-write-buffer-size`(기본 1MiB)만큼 받은 데이터를 모은 뒤 파일에 씁니다. 크게 잡을수록 쓰기 횟수가 줄어 여러 작업이 큰 파일 하나에 몰릴 때 도움이 됩니다. 도는 작업마다 받는 동안 버퍼 하나를 잡으므로, 메모리는 (피어 수 x `-peer-num-concurrent` + `-local-num-concurrent`)에 이 크기를 곱한 만큼까지 씁니다.
 - 유휴/대기/종료: `-transfer-idle-timeout`, `-peer-wait-timeout`, `-seed-idle-timeout`으로 제어합니다.
 - 후처리 커맨드: `-execute-on-complete`, `-execute-on-each-file-complete`와 `-command-timeout`으로 파이프라인 자동화.
 - 관측성: `-verbose`(상세 로그), `-statistics`(전송 통계)로 병목을 파악하세요.
@@ -95,6 +96,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-compress-type` (string, 기본 `none`, {none,zstd}): 네트워크 압축.
 - `-chunk-size` (int64, 기본 16777216=16MiB, 최대 134217728=128MiB): 전송 청크 크기(바이트 단위).
 - `-files-per-chunk` (int, 기본 5): 청크당 최대 파일 수.
+- `-write-buffer-size` (int, 기본 1048576=1MiB, 최대 134217728=128MiB): 받은 데이터를 파일에 쓸 때 쓰는 버퍼 크기(바이트 단위). 도는 전송 작업마다 버퍼 하나를 씁니다. 청크 크기보다 크게 잡아도 쓰기 횟수는 더 줄지 않습니다.
 - `-verify-on-complete` (bool, 기본 false): 전체 완료 후 해시 검증 수행.
 - `-execute-on-complete` (string): 전체 완료 시 실행할 커맨드. 템플릿: `%{elapsed_time}`, `%{file_count}`, `%{total_file_size}`.
 - `-execute-on-each-file-complete` (string): 파일 완료 시 실행. 템플릿: `%{file_path}`, `%{file_size}`.
