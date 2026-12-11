@@ -67,13 +67,19 @@ jobs:
           edit-mode: replace
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     needs: [image]
     strategy:
       fail-fast: false
       matrix:
         test: [local, peer, command]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Install dependencies
         run: |
@@ -85,7 +91,7 @@ jobs:
       - name: Download binary artifact
         uses: actions/download-artifact@v7
         with:
-          name: p2pcp-binary-amd64
+          name: p2pcp-binary-${{ matrix.arch }}
 
       - name: Set executable permission
         run: chmod +x p2pcp
