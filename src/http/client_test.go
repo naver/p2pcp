@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/naver/p2pcp/version"
 )
 
 func TestNewContextReadCloser(t *testing.T) {
@@ -250,6 +252,32 @@ func TestHttpClient_Request(t *testing.T) {
 		_, _, err := client.Request(server.URL)
 		if err == nil || !strings.Contains(err.Error(), "unsupported Content-Encoding (gzip)") {
 			t.Errorf("Expected unsupported Content-Encoding error, got %v", err)
+		}
+	})
+
+	t.Run("request has user agent", func(t *testing.T) {
+		originalMajor, originalMinor, originalPatch := version.MajorVersion, version.MinorVersion, version.PatchVersion
+		defer func() {
+			version.MajorVersion, version.MinorVersion, version.PatchVersion = originalMajor, originalMinor, originalPatch
+		}()
+		version.MajorVersion, version.MinorVersion, version.PatchVersion = "9", "8", "7"
+
+		receivedUserAgent := ""
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			receivedUserAgent = r.Header.Get("User-Agent")
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		client := NewHttpClient(10)
+		_, reader, err := client.Request(server.URL)
+		if err != nil {
+			t.Fatalf("Request failed: %v", err)
+		}
+		defer reader.Close()
+
+		if receivedUserAgent != "p2pcp/9.8.7 (https://github.com/naver/p2pcp)" {
+			t.Errorf("Expected 'p2pcp/9.8.7 (https://github.com/naver/p2pcp)', got '%s'", receivedUserAgent)
 		}
 	})
 
