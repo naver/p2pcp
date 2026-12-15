@@ -174,9 +174,9 @@ func (storage *LocalStorage) CommitEntry(entry types.Entry) error {
 	return nil
 }
 
-func (storage *LocalStorage) Write(name string, offset int64, size int64, reader io.Reader) (n int64, err error) {
+func (storage *LocalStorage) Write(file *types.FileEntry, offset int64, size int64, reader io.Reader) (n int64, err error) {
 	var f *os.File
-	f, err = os.OpenFile(filepath.Join(storage.BaseDir, name), os.O_WRONLY, os.ModePerm)
+	f, err = os.OpenFile(filepath.Join(storage.BaseDir, file.Name), os.O_WRONLY, os.ModePerm)
 	if err != nil {
 		return 0, err
 	}
@@ -189,6 +189,8 @@ func (storage *LocalStorage) Write(name string, offset int64, size int64, reader
 	}()
 
 	// ext4 and XFS hold the inode lock exclusively during each buffered write, so fewer, larger writes make jobs on one file wait less.
+	// Jobs writing one file at the same time still contend on that lock, which can drive system CPU up sharply,
+	// so they take turns on the file's own lock and only receive data in parallel.
 	bufPtr := storage.writeBufferPool.Get().(*[]byte)
 	defer storage.writeBufferPool.Put(bufPtr)
 	buf := *bufPtr
@@ -196,7 +198,9 @@ func (storage *LocalStorage) Write(name string, offset int64, size int64, reader
 	for n < size {
 		m, rerr := io.ReadFull(reader, buf[:min(int64(len(buf)), size-n)])
 		if m > 0 {
+			file.LockWrite()
 			w, werr := f.WriteAt(buf[:m], offset+n)
+			file.UnlockWrite()
 			n += int64(w)
 			if werr != nil {
 				return n, werr

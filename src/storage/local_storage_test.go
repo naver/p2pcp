@@ -16,6 +16,7 @@ import (
 	"syscall"
 	"testing"
 	"testing/iotest"
+	"time"
 
 	"github.com/naver/p2pcp/constants"
 	"github.com/naver/p2pcp/types"
@@ -253,7 +254,7 @@ func TestLocalStorage_Write_Read(t *testing.T) {
 	// Write data at offset 100
 	testData := []byte("hello world")
 	offset := int64(100)
-	written, err := storage.Write(fileEntry.Name, offset, int64(len(testData)), bytes.NewReader(testData))
+	written, err := storage.Write(fileEntry, offset, int64(len(testData)), bytes.NewReader(testData))
 	if err != nil {
 		t.Fatalf("Write failed: %v", err)
 	}
@@ -281,7 +282,7 @@ func TestLocalStorage_Write_NonExistentFile(t *testing.T) {
 	storage, _, cleanup := setupTestStorage(t)
 	defer cleanup()
 
-	_, err := storage.Write("nonexistent.bin", 0, 10, bytes.NewReader([]byte("test")))
+	_, err := storage.Write(&types.FileEntry{Name: "nonexistent.bin"}, 0, 10, bytes.NewReader([]byte("test")))
 	if err == nil {
 		t.Error("Expected error when writing to non-existent file")
 	}
@@ -297,11 +298,13 @@ func setupTestStorageWithWriteBufferSize(t *testing.T, writeBufferSize int) (*Lo
 	return storage, tmpDir
 }
 
-func prepareTestFile(t *testing.T, storage *LocalStorage, name string, size int64) {
+func prepareTestFile(t *testing.T, storage *LocalStorage, name string, size int64) *types.FileEntry {
 	t.Helper()
-	if err := storage.PrepareEntry(&types.FileEntry{Name: name, Size: size, Perm: 0644}); err != nil {
+	file := &types.FileEntry{Name: name, Size: size, Perm: 0644}
+	if err := storage.PrepareEntry(file); err != nil {
 		t.Fatalf("PrepareEntry failed: %v", err)
 	}
+	return file
 }
 
 func readTestFile(t *testing.T, dir string, name string) []byte {
@@ -357,10 +360,10 @@ func TestLocalStorage_Write_BufferBoundaries(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			storage, dir := setupTestStorageWithWriteBufferSize(t, bufSize)
 			fileSize := int64(offset + tt.size + 10)
-			prepareTestFile(t, storage, "f.bin", fileSize)
+			file := prepareTestFile(t, storage, "f.bin", fileSize)
 			data := makeTestData(tt.size)
 
-			n, err := storage.Write("f.bin", offset, int64(tt.size), tt.wrap(bytes.NewReader(data)))
+			n, err := storage.Write(file, offset, int64(tt.size), tt.wrap(bytes.NewReader(data)))
 			if err != nil {
 				t.Fatalf("Write failed: %v", err)
 			}
@@ -393,9 +396,9 @@ func TestLocalStorage_Write_SharedReaderConsumesExactSize(t *testing.T) {
 	start := 0
 	for i, size := range sizes {
 		name := fmt.Sprintf("f%d.bin", i)
-		prepareTestFile(t, storage, name, int64(size))
+		file := prepareTestFile(t, storage, name, int64(size))
 
-		n, err := storage.Write(name, 0, int64(size), reader)
+		n, err := storage.Write(file, 0, int64(size), reader)
 		if err != nil {
 			t.Fatalf("Write(%s) failed: %v", name, err)
 		}
@@ -429,10 +432,10 @@ func TestLocalStorage_Write_ShortReader(t *testing.T) {
 	} {
 		t.Run(fmt.Sprint(tc.available), func(t *testing.T) {
 			storage, dir := setupTestStorageWithWriteBufferSize(t, 4096)
-			prepareTestFile(t, storage, "f.bin", size)
+			file := prepareTestFile(t, storage, "f.bin", size)
 			data := makeTestData(tc.available)
 
-			n, err := storage.Write("f.bin", 0, size, bytes.NewReader(data))
+			n, err := storage.Write(file, 0, size, bytes.NewReader(data))
 			if err != tc.wantErr {
 				t.Errorf("Write error = %v, want %v", err, tc.wantErr)
 			}
@@ -455,11 +458,11 @@ func TestLocalStorage_Write_ReaderError(t *testing.T) {
 	errRead := errors.New("read failed")
 
 	storage, dir := setupTestStorageWithWriteBufferSize(t, 4096)
-	prepareTestFile(t, storage, "f.bin", size)
+	file := prepareTestFile(t, storage, "f.bin", size)
 	data := makeTestData(available)
 	reader := io.MultiReader(bytes.NewReader(data), iotest.ErrReader(errRead))
 
-	n, err := storage.Write("f.bin", 0, size, reader)
+	n, err := storage.Write(file, 0, size, reader)
 	if !errors.Is(err, errRead) {
 		t.Errorf("Write error = %v, want %v", err, errRead)
 	}
@@ -476,9 +479,9 @@ func TestLocalStorage_Write_ReaderError(t *testing.T) {
 
 func TestLocalStorage_Write_WriteError(t *testing.T) {
 	storage, _ := setupTestStorageWithWriteBufferSize(t, 4096)
-	prepareTestFile(t, storage, "f.bin", 100)
+	file := prepareTestFile(t, storage, "f.bin", 100)
 
-	n, err := storage.Write("f.bin", -1, 100, bytes.NewReader(makeTestData(100)))
+	n, err := storage.Write(file, -1, 100, bytes.NewReader(makeTestData(100)))
 	if err == nil || !strings.Contains(err.Error(), "negative offset") {
 		t.Errorf("Write error = %v, want a negative offset error", err)
 	}
@@ -493,7 +496,7 @@ func TestLocalStorage_Write_ConcurrentRangesOfOneFile(t *testing.T) {
 
 	storage, dir := setupTestStorageWithWriteBufferSize(t, 4096)
 	data := makeTestData(rangeSize * jobs)
-	prepareTestFile(t, storage, "f.bin", int64(len(data)))
+	file := prepareTestFile(t, storage, "f.bin", int64(len(data)))
 
 	var wg sync.WaitGroup
 	errs := make([]error, jobs)
@@ -503,7 +506,7 @@ func TestLocalStorage_Write_ConcurrentRangesOfOneFile(t *testing.T) {
 			defer wg.Done()
 			start := i * rangeSize
 			reader := iotest.HalfReader(bytes.NewReader(data[start : start+rangeSize]))
-			n, err := storage.Write("f.bin", int64(start), rangeSize, reader)
+			n, err := storage.Write(file, int64(start), rangeSize, reader)
 			if err == nil && n != rangeSize {
 				err = fmt.Errorf("wrote %d bytes, want %d", n, rangeSize)
 			}
@@ -519,6 +522,67 @@ func TestLocalStorage_Write_ConcurrentRangesOfOneFile(t *testing.T) {
 	}
 	if got := readTestFile(t, dir, "f.bin"); !bytes.Equal(got, data) {
 		t.Error("file content does not match after concurrent writes")
+	}
+}
+
+// blockingReader returns nothing until release is closed, like a peer that stops sending.
+// It closes waiting when the first Read starts.
+type blockingReader struct {
+	waiting chan struct{}
+	release chan struct{}
+}
+
+func (r blockingReader) Read([]byte) (int, error) {
+	close(r.waiting)
+	<-r.release
+	return 0, io.EOF
+}
+
+func TestLocalStorage_Write_StalledReaderDoesNotBlockOtherJobs(t *testing.T) {
+	const bufferSize = 4096
+	const rangeSize = 4 * bufferSize
+
+	storage, dir := setupTestStorageWithWriteBufferSize(t, bufferSize)
+	data := makeTestData(2 * rangeSize)
+	file := prepareTestFile(t, storage, "f.bin", int64(len(data)))
+
+	// The first job writes one buffer, then its reader stalls.
+	waiting := make(chan struct{})
+	release := make(chan struct{})
+	stalled := io.MultiReader(
+		bytes.NewReader(data[:bufferSize]),
+		blockingReader{waiting, release},
+		bytes.NewReader(data[bufferSize:rangeSize]),
+	)
+	stalledDone := make(chan error, 1)
+	go func() {
+		_, err := storage.Write(file, 0, rangeSize, stalled)
+		stalledDone <- err
+	}()
+
+	// The second job must finish while the first one waits for data.
+	<-waiting
+	otherDone := make(chan error, 1)
+	go func() {
+		_, err := storage.Write(file, rangeSize, rangeSize, bytes.NewReader(data[rangeSize:]))
+		otherDone <- err
+	}()
+	select {
+	case err := <-otherDone:
+		if err != nil {
+			t.Fatalf("Write of the second range failed: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		close(release)
+		t.Fatal("Write of the second range waited for the stalled reader of the first range")
+	}
+
+	close(release)
+	if err := <-stalledDone; err != nil {
+		t.Fatalf("Write of the first range failed: %v", err)
+	}
+	if got := readTestFile(t, dir, "f.bin"); !bytes.Equal(got, data) {
+		t.Error("file content does not match after both writes")
 	}
 }
 
@@ -936,7 +1000,7 @@ func TestLocalStorage_Write_PastEndOfFile(t *testing.T) {
 
 	// Writing at offset should work even if offset > file size
 	// (file will have a hole)
-	written, err := storage.Write("writefile.txt", 100, 5, bytes.NewReader([]byte("world")))
+	written, err := storage.Write(&types.FileEntry{Name: "writefile.txt"}, 100, 5, bytes.NewReader([]byte("world")))
 	if err != nil {
 		t.Fatalf("Write failed: %v", err)
 	}
