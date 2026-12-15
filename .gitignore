@@ -1,5 +1,6 @@
 # Build output
 p2pcp
+dist/
 
 # Coverage
 src/coverage.md
@@ -13,3 +14,4 @@ src/test-output.json
 test/kind
 test/kind.kubeconfig
 test/kubectl
+test/*.tmp

@@ -2,15 +2,25 @@ name: CI
 
 on:
   push:
-    branches: ['*']
+    # Every branch, so any commit that may be tagged, backports included, has a CI run the release can use.
+    branches: ['**']
   pull_request:
     branches: [main]
+  # Rerun CI on the release tag (gh workflow run ci.yml --ref <tag>) so a release can find fresh artifacts after the 90-day retention.
+  workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   ci:
     runs-on: ubuntu-latest
-    container: golang:1.24
+    container: golang:1.27
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
     steps:
       - name: Install dependencies
         run: |
@@ -25,11 +35,12 @@ jobs:
       - name: Check format
         run: make fmt-check
 
+      - name: Check NOTICE
+        run: make notice-check
+
+      # The README's default build. Release binaries come from the image job.
       - name: Build
-        run: make BUILD_VERSION=${BUILD_SHA:0:7}
-        shell: bash
-        env:
-          BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: make
 
       - name: Unit tests
         run: |
@@ -38,12 +49,6 @@ jobs:
           useradd -m testuser
           chown testuser:testuser src
           runuser -u testuser -- make test
-
-      - name: Upload binary artifact
-        uses: actions/upload-artifact@v6
-        with:
-          name: p2pcp-binary
-          path: p2pcp
 
       - name: Find comment in PR for coverage report
         if: github.event_name == 'pull_request'
@@ -56,7 +61,8 @@ jobs:
             ## Test coverage
 
       - name: Update coverage report to PR
-        if: github.event_name == 'pull_request'
+        # A fork PR gets a read-only token, so commenting would fail the job.
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         uses: peter-evans/create-or-update-comment@v5
         with:
           comment-id: ${{ steps.fc.outputs.comment-id }}
@@ -65,12 +71,19 @@ jobs:
           edit-mode: replace
 
   e2e:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
-    needs: [ci]
+    needs: [image]
     strategy:
+      fail-fast: false
       matrix:
         test: [local, peer, command]
+        arch: [amd64, arm64]
+        include:
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
     steps:
       - name: Install dependencies
         run: |
@@ -82,7 +95,7 @@ jobs:
       - name: Download binary artifact
         uses: actions/download-artifact@v7
         with:
-          name: p2pcp-binary
+          name: p2pcp-binary-${{ matrix.arch }}
 
       - name: Set executable permission
         run: chmod +x p2pcp
@@ -91,3 +104,63 @@ jobs:
         run: |
           test/create_random_data.sh test_src
           test/${{ matrix.test }}_test.sh test_src/ test_dst/
+
+  image:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    env:
+      BUILD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Build image and export binary
+        run: make image-binary BUILD_VERSION="${BUILD_SHA:0:7}"
+        shell: bash
+
+      - name: Verify image
+        shell: bash
+        run: |
+          expected="p2pcp-$(make -s print-version)+${BUILD_SHA:0:7}"
+          actual=$(docker run --rm p2pcp:latest -version 2>&1)
+          echo "$actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::image reports '$actual', expected '$expected'"
+            exit 1
+          fi
+
+      # Run on the host, outside the image, as users of the release archive do.
+      - name: Verify binary
+        shell: bash
+        run: |
+          expected="p2pcp-$(make -s print-version)+${BUILD_SHA:0:7}"
+          actual=$(dist/p2pcp -version 2>&1)
+          echo "$actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "::error::binary reports '$actual', expected '$expected'"
+            exit 1
+          fi
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: p2pcp-binary-${{ matrix.arch }}
+          path: dist/p2pcp
+
+  e2e-k8s:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Run e2e-k8s test
+        run: test/k8s_test.sh

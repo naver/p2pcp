@@ -1,0 +1,64 @@
+name: Rebuild 2.1.0
+
+# One-off: replaces the 2.1.0 release archive with a build of this commit, which keeps the 2.1.0 sources and takes the build files from main.
+on:
+  push:
+    tags: ['rebuild-2.1.0']
+
+env:
+  RELEASE_TAG: '2.1.0'
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Check RELEASE_TAG against VERSION
+        run: |
+          version=$(make -s print-version)
+          if [ "$RELEASE_TAG" != "$version" ]; then
+            echo "::error::RELEASE_TAG '$RELEASE_TAG' does not match VERSION '$version'"
+            exit 1
+          fi
+
+  # 2.1.0 was released for amd64 only.
+  deploy:
+    needs: [check-version]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download CI artifact
+        uses: dawidd6/action-download-artifact@v21
+        with:
+          workflow: ci.yml
+          commit: ${{ github.sha }}
+          name: p2pcp-binary-amd64
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set executable permission
+        run: chmod +x p2pcp
+
+      - name: Create release archive
+        run: |
+          PACKAGE_NAME="p2pcp-${RELEASE_TAG}-linux-amd64"
+          mkdir -p "${PACKAGE_NAME}"
+          cp p2pcp README.md LICENSE NOTICE "${PACKAGE_NAME}/"
+          tar czf "${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$RELEASE_TAG" "p2pcp-${RELEASE_TAG}-linux-amd64.tar.gz" \
+            --repo "$REPO" \
+            --clobber
