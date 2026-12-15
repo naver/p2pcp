@@ -30,7 +30,8 @@ func StorageTypeFrom(s string) (StorageType, error) {
 type Option func(*Config)
 
 type Config struct {
-	path string
+	path            string
+	writeBufferSize int
 
 	appdepotURL     string
 	appdepotAppName string
@@ -45,6 +46,12 @@ type Config struct {
 func WithPath(path string) Option {
 	return func(c *Config) {
 		c.path = path
+	}
+}
+
+func WithWriteBufferSize(size int) Option {
+	return func(c *Config) {
+		c.writeBufferSize = size
 	}
 }
 
