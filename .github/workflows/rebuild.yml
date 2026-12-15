@@ -1,0 +1,213 @@
+name: Rebuild 2.1.1
+
+# One-off: replaces the 2.1.1 release archives and image with builds of this commit, which keeps the 2.1.1 sources and takes the build files from main.
+on:
+  push:
+    tags: ['rebuild-2.1.1']
+
+env:
+  RELEASE_TAG: '2.1.1'
+
+jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      short-sha: ${{ steps.check.outputs.short-sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Check RELEASE_TAG against VERSION
+        id: check
+        run: |
+          version=$(make -s print-version)
+          if [ "$RELEASE_TAG" != "$version" ]; then
+            echo "::error::RELEASE_TAG '$RELEASE_TAG' does not match VERSION '$version'"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "short-sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+
+  download-ci-artifact:
+    needs: [check-version]
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Download CI artifact
+        uses: dawidd6/action-download-artifact@v21
+        with:
+          workflow: ci.yml
+          commit: ${{ github.sha }}
+          name: p2pcp-binary-${{ matrix.arch }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Upload binary artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: p2pcp-binary-${{ matrix.arch }}
+          path: p2pcp
+
+  build-and-push-image:
+    needs: [check-version, download-ci-artifact]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ghcr.io/${{ github.repository }}
+          tags: |
+            type=raw,value=${{ env.RELEASE_TAG }}
+          flavor: |
+            latest=false
+          labels: |
+            org.opencontainers.image.url=https://naver.github.io/p2pcp/
+            org.opencontainers.image.version=${{ env.RELEASE_TAG }}
+
+      - name: Build and push image
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          sbom: true
+          build-args: |
+            BUILD_VERSION=${{ needs.check-version.outputs.short-sha }}
+
+  verify-image:
+    needs: [check-version, build-and-push-image]
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    permissions: {}
+    steps:
+      - name: Pull and run the published image anonymously
+        env:
+          REPO: ${{ github.repository }}
+          EXPECTED: p2pcp-${{ needs.check-version.outputs.version }}+${{ needs.check-version.outputs.short-sha }}
+        run: |
+          image="ghcr.io/${REPO,,}:${RELEASE_TAG}"
+          if ! docker pull "$image"; then
+            echo "::error::anonymous pull of $image failed. Make sure the package is public, then re-run the failed jobs."
+            exit 1
+          fi
+          actual=$(docker run --rm "$image" -version 2>&1)
+          echo "$actual"
+          if [ "$actual" != "$EXPECTED" ]; then
+            echo "::error::published image reports '$actual', expected '$EXPECTED'"
+            exit 1
+          fi
+
+  # The archives are replaced only after the image is verified, so a failed image leaves the old archives in place.
+  deploy:
+    needs: [download-ci-artifact, verify-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [amd64, arm64]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Download binary
+        uses: actions/download-artifact@v7
+        with:
+          name: p2pcp-binary-${{ matrix.arch }}
+
+      - name: Set executable permission
+        run: chmod +x p2pcp
+
+      - name: Create release archive
+        env:
+          ARCH: ${{ matrix.arch }}
+        run: |
+          PACKAGE_NAME="p2pcp-${RELEASE_TAG}-linux-${ARCH}"
+          mkdir -p "${PACKAGE_NAME}"
+          cp p2pcp README.md LICENSE NOTICE "${PACKAGE_NAME}/"
+          tar czf "${PACKAGE_NAME}.tar.gz" "${PACKAGE_NAME}"
+
+      - name: Upload release asset
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ARCH: ${{ matrix.arch }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh release upload "$RELEASE_TAG" "p2pcp-${RELEASE_TAG}-linux-${ARCH}.tar.gz" \
+            --repo "$REPO" \
+            --clobber
+
+  tag-latest:
+    needs: [verify-image]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Decide whether this release is the highest stable version
+        id: latest
+        shell: bash
+        run: |
+          latest=false
+          highest=$(git ls-remote --tags --refs origin | sed 's|.*refs/tags/||' \
+            | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          [ "$RELEASE_TAG" = "$highest" ] && latest=true
+          echo "highest stable tag: $highest"
+          echo "latest=$latest"
+          echo "latest=$latest" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        if: steps.latest.outputs.latest == 'true'
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GHCR
+        if: steps.latest.outputs.latest == 'true'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Point latest at this release
+        if: steps.latest.outputs.latest == 'true'
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          image="ghcr.io/${REPO,,}"
+          docker buildx imagetools create --tag "${image}:latest" "${image}:${RELEASE_TAG}"
