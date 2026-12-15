@@ -197,6 +197,59 @@ func TestHttpClient_Request(t *testing.T) {
 		}
 	})
 
+	t.Run("request without encoding asks for identity", func(t *testing.T) {
+		receivedEncoding := ""
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			receivedEncoding = r.Header.Get("Accept-Encoding")
+			w.WriteHeader(http.StatusOK)
+		}))
+		defer server.Close()
+
+		client := NewHttpClient(10)
+		_, reader, err := client.Request(server.URL)
+		if err != nil {
+			t.Fatalf("Request failed: %v", err)
+		}
+		defer reader.Close()
+
+		if receivedEncoding != "identity" {
+			t.Errorf("Expected 'identity', got '%s'", receivedEncoding)
+		}
+	})
+
+	t.Run("identity response", func(t *testing.T) {
+		for _, encoding := range []string{"identity", "Identity"} {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Encoding", encoding)
+				w.Write([]byte("plain"))
+			}))
+
+			client := NewHttpClient(10)
+			body, err := client.RequestBody(server.URL)
+			server.Close()
+			if err != nil {
+				t.Fatalf("RequestBody with %q failed: %v", encoding, err)
+			}
+			if string(body) != "plain" {
+				t.Errorf("Expected 'plain' with %q, got '%s'", encoding, body)
+			}
+		}
+	})
+
+	t.Run("unsupported response encoding", func(t *testing.T) {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Encoding", "gzip")
+			w.Write([]byte("not really gzip"))
+		}))
+		defer server.Close()
+
+		client := NewHttpClient(10)
+		_, _, err := client.Request(server.URL)
+		if err == nil || !strings.Contains(err.Error(), "unsupported Content-Encoding (gzip)") {
+			t.Errorf("Expected unsupported Content-Encoding error, got %v", err)
+		}
+	})
+
 	t.Run("server error", func(t *testing.T) {
 		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
