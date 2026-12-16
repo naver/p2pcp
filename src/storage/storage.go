@@ -22,7 +22,7 @@ type Storage interface {
 	PrepareEntry(entry types.Entry) error
 	CommitEntry(entry types.Entry) error
 
-	Write(name string, offset int64, size int64, reader io.Reader) (int64, error)
+	Write(file *types.FileEntry, offset int64, size int64, reader io.Reader) (int64, error)
 	GetReader(name string, offset int64, size int64) (io.ReadCloser, error)
 }
 

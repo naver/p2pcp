@@ -67,7 +67,7 @@ func (chunkManager *ChunkManager) WriteChunk(storage storage.Storage, chunkIndex
 	var length int64
 	for _, fileChunk := range chunkManager.chunks[chunkIndex].FileRanges {
 		file := &chunkManager.manifest.Files[fileChunk.FileIndex]
-		n, err := storage.Write(file.Name, fileChunk.StartOffset, fileChunk.EndOffset-fileChunk.StartOffset, actualReader)
+		n, err := storage.Write(file, fileChunk.StartOffset, fileChunk.EndOffset-fileChunk.StartOffset, actualReader)
 		if err != nil {
 			return 0, err
 		}

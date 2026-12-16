@@ -6,6 +6,7 @@ package types
 
 import (
 	"io/fs"
+	"sync"
 	"sync/atomic"
 )
 
@@ -45,6 +46,7 @@ type FileEntry struct {
 	Size                int64        `json:"size"`
 	Perm                fs.FileMode  `json:"perm"`
 	remainingChunkCount atomic.Int32 `json:"-"`
+	writeMu             sync.Mutex   `json:"-"`
 }
 
 func (e *FileEntry) GetName() string {
@@ -65,4 +67,14 @@ func (e *FileEntry) IncrementRemainingChunkCount() int32 {
 
 func (e *FileEntry) DecrementRemainingChunkCount() int32 {
 	return e.remainingChunkCount.Add(-1)
+}
+
+// LockWrite and UnlockWrite serialize the writes to this file between the jobs
+// that write its chunks.
+func (e *FileEntry) LockWrite() {
+	e.writeMu.Lock()
+}
+
+func (e *FileEntry) UnlockWrite() {
+	e.writeMu.Unlock()
 }
