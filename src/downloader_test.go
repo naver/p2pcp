@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -320,6 +321,55 @@ func TestExecDownloader_CancelContext(t *testing.T) {
 		// Good - should exit immediately when context is already cancelled
 	case <-time.After(5 * time.Second):
 		t.Fatal("Timeout: execDownloader should exit when context is cancelled")
+	}
+}
+
+// removedPeerDownloader turns invalid when a chunk is requested, like a peer removed while a chunk is in flight,
+// and holds the request long enough for execDownloader to see it and stop.
+type removedPeerDownloader struct {
+	*MockDownloader
+	removed atomic.Bool
+}
+
+func (d *removedPeerDownloader) IsValid() bool {
+	return !d.removed.Load()
+}
+
+func (d *removedPeerDownloader) RequestDownload(chunkIndex int, withChecksum bool) (uint64, io.ReadCloser, error) {
+	d.removed.Store(true)
+	time.Sleep(50 * time.Millisecond)
+	return d.MockDownloader.RequestDownload(chunkIndex, withChecksum)
+}
+
+func TestExecDownloader_CountsChunkInFlightWhenStopped(t *testing.T) {
+	srcStor, _, srcCleanup := testutil.CreateTestStorageDefault(t)
+	defer srcCleanup()
+	dstStor, _, dstCleanup := testutil.CreateEmptyTestStorage(t)
+	defer dstCleanup()
+
+	// One chunk, so execDownloader has nothing more to hand out while that chunk is in flight.
+	chunkManager, err := transfer.NewChunkManager(srcStor, nil, 0, 1024*1024, 100)
+	if err != nil {
+		t.Fatalf("Failed to create chunk manager: %v", err)
+	}
+	if chunkManager.GetChunkCount() != 1 {
+		t.Fatalf("Expected 1 chunk, got %d", chunkManager.GetChunkCount())
+	}
+	if err := transfer.SetupTransfer(chunkManager, dstStor); err != nil {
+		t.Fatalf("SetupTransfer failed: %v", err)
+	}
+
+	mainContext := createTestMainContextForDownloaderTest(t, srcStor, dstStor, chunkManager)
+	defer mainContext.DownloadCancel()
+
+	downloader := &removedPeerDownloader{MockDownloader: NewMockDownloader("Test", chunkManager, srcStor)}
+	execDownloader(mainContext, downloader, 1)
+
+	if got := mainContext.Statistics.ChunksReceivedTotal.Load(); got != 1 {
+		t.Errorf("Expected the chunk in flight to be counted, got %d chunks", got)
+	}
+	if mainContext.Statistics.BytesReceivedTotal.Load() == 0 {
+		t.Error("Expected the bytes of the chunk in flight to be counted")
 	}
 }
 
