@@ -211,11 +211,9 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 	}
 
 	var wgWorker sync.WaitGroup
-	defer wgWorker.Wait()
 
 	// Create a channel to pass the chunks to be transmitted to the downloadWorker goroutine.
 	chanRequest := make(chan int)
-	defer close(chanRequest)
 
 	var bytesReceivedTotal atomic.Int64
 	var chunksReceivedTotal atomic.Int64
@@ -319,6 +317,10 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 			time.Sleep(1 * time.Millisecond)
 		}
 	}
+
+	// Wait for the workers before reading their totals: the one that completes the last chunk cancels the download before adding its bytes.
+	close(chanRequest)
+	wgWorker.Wait()
 
 	mainContext.Statistics.AddDownloader(downloader.Name(), bytesReceivedTotal.Load(), chunksReceivedTotal.Load(), durationTotal.Load())
 }
