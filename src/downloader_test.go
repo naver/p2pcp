@@ -6,6 +6,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
@@ -36,6 +37,21 @@ func createTestMainContextForDownloaderTest(t *testing.T, srcStor, dstStor stora
 	}
 
 	return mainContext
+}
+
+// watchOnComplete returns a function that reports whether the on-complete command ran; it stops the command runner, so call it once.
+func watchOnComplete(t *testing.T, mainContext *MainContext) func() bool {
+	t.Helper()
+
+	marker := filepath.Join(t.TempDir(), "completed")
+	mainContext.Command = utils.NewCommand("touch "+marker, "", 10*time.Second)
+	mainContext.Command.Run()
+
+	return func() bool {
+		mainContext.Command.Stop()
+		_, err := os.Stat(marker)
+		return err == nil
+	}
 }
 
 // MockDownloader implements Downloader interface for testing
@@ -377,9 +393,11 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 	tests := []struct {
 		name             string
 		verifyOnComplete bool
+		failVerification bool
 	}{
-		{"WithoutVerification", false},
-		{"WithVerification", true},
+		{"WithoutVerification", false, false},
+		{"WithVerification", true, false},
+		{"VerificationFails", true, true},
 	}
 
 	for _, tt := range tests {
@@ -394,6 +412,9 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 
 			dstStor, dstDir, dstCleanup := testutil.CreateEmptyTestStorage(t)
 			defer dstCleanup()
+			if tt.failVerification {
+				dstStor = walkFailStorage{dstStor}
+			}
 
 			mainContext := createTestMainContextForDownloaderTest(t, srcStor, dstStor, chunkManager)
 			defer mainContext.DownloadCancel()
@@ -411,9 +432,24 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 			*flagTransferIdleTimeout = 0
 			defer func() { *flagTransferIdleTimeout = oldIdleTimeout }()
 
+			onCompleteRan := watchOnComplete(t, mainContext)
+
 			err = DownloadFiles(mainContext)
+			if tt.failVerification {
+				if err == nil {
+					t.Error("Expected an error when verification fails")
+				}
+				if onCompleteRan() {
+					t.Error("Expected the on-complete command not to run")
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("DownloadFiles failed: %v", err)
+			}
+
+			if !onCompleteRan() {
+				t.Error("Expected the on-complete command to run")
 			}
 
 			if !mainContext.Completed.Load() {
@@ -426,10 +462,6 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 
 			if mainContext.Statistics.Elapsed == 0 {
 				t.Error("Expected non-zero elapsed time")
-			}
-
-			if mainContext.ExitCode.Load() != 0 {
-				t.Errorf("Expected ExitCode 0, got %d", mainContext.ExitCode.Load())
 			}
 
 			// Verify actual file content matches source
@@ -498,12 +530,30 @@ func TestDownloadFiles_IdleTimeout(t *testing.T) {
 	*flagTransferIdleTimeout = 1 * time.Second
 	defer func() { *flagTransferIdleTimeout = oldIdleTimeout }()
 
-	// DownloadFiles should timeout since no downloader is running
-	_ = DownloadFiles(mainContext)
+	onCompleteRan := watchOnComplete(t, mainContext)
 
-	if mainContext.ExitCode.Load() != 1 {
-		t.Errorf("Expected ExitCode 1 (timeout), got %d", mainContext.ExitCode.Load())
+	// DownloadFiles should timeout since no downloader is running
+	err = DownloadFiles(mainContext)
+	if err == nil {
+		t.Error("Expected an error after the idle timeout")
 	}
+
+	if mainContext.Statistics.Elapsed == 0 {
+		t.Error("Expected the elapsed time to be recorded")
+	}
+
+	if onCompleteRan() {
+		t.Error("Expected the on-complete command not to run")
+	}
+}
+
+// walkFailStorage makes VerifyTransfer fail: it cannot list the destination.
+type walkFailStorage struct {
+	storage.Storage
+}
+
+func (s walkFailStorage) Walk(path string, fn func(types.Entry) error) error {
+	return errors.New("walk failed")
 }
 
 func TestPeerDownloadersFinWithRemaining(t *testing.T) {

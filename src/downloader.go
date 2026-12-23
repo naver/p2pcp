@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -150,7 +151,6 @@ func DownloadFiles(mainContext *MainContext) error {
 				case <-ticker.C:
 					if time.Since(mainContext.LastUpdatedAt.Load()) >= *flagTransferIdleTimeout {
 						utils.ErrorPrintf("Transfer idle timeout %v exceeded.", *flagTransferIdleTimeout)
-						mainContext.ExitCode.Store(1)
 						mainContext.DownloadCancel()
 						return
 					}
@@ -160,6 +160,12 @@ func DownloadFiles(mainContext *MainContext) error {
 	}
 
 	wg.Wait()
+
+	// Every early stop only cancels DownloadCtx, so Completed is the only sign that every chunk arrived.
+	if !mainContext.Completed.Load() {
+		mainContext.Statistics.SetElapsed(time.Since(t0))
+		return errors.New("download stopped before all chunks were received")
+	}
 
 	err = transfer.CompleteTransfer(mainContext.ChunkManager, mainContext.Dst)
 	if err != nil {
@@ -173,12 +179,12 @@ func DownloadFiles(mainContext *MainContext) error {
 
 	if *flagVerifyOnComplete {
 		utils.DebugPrintf("Verification of the destination file has started.")
-
-		if !transfer.VerifyTransfer(mainContext.ChunkManager, mainContext.Dst) {
-			mainContext.ExitCode.Store(1)
-		}
-
+		valid := transfer.VerifyTransfer(mainContext.ChunkManager, mainContext.Dst)
 		utils.DebugPrintf("Verification of the destination file has ended.")
+
+		if !valid {
+			return errors.New("received files do not match the manifest")
+		}
 	}
 
 	mainContext.Command.RunOnComplete(mainContext.ChunkManager.GetFileCount(), mainContext.Statistics.GetBytesReceivedTotal(), elapsed.String())
