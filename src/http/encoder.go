@@ -116,10 +116,23 @@ func NewBufferEncodingReader(data []byte, encodingType string) (io.Reader, int64
 	return bytes.NewBuffer(data), int64(len(data)), nil
 }
 
+// zstdWriteCloser embeds *gozstd.Writer so io.Copy uses its ReadFrom.
+type zstdWriteCloser struct {
+	*gozstd.Writer
+}
+
+var _ io.ReaderFrom = zstdWriteCloser{}
+
+// Close also calls Release: the Go GC does not see the writer's C buffers, so without it they pile up until finalizers run.
+func (w zstdWriteCloser) Close() error {
+	defer w.Writer.Release()
+	return w.Writer.Close()
+}
+
 func NewEncodingWriteCloser(writer io.Writer, encodingType string) io.WriteCloser {
 	switch encodingType {
 	case EncodingTypeZstd:
-		return gozstd.NewWriterLevel(writer, 1)
+		return zstdWriteCloser{gozstd.NewWriterLevel(writer, 1)}
 	}
 
 	return NopWriteCloser(writer)
