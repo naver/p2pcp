@@ -8,11 +8,13 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/naver/p2pcp/peers"
+	"github.com/naver/p2pcp/storage"
 	"github.com/naver/p2pcp/testutil"
 	"github.com/naver/p2pcp/types"
 	"github.com/naver/p2pcp/version"
@@ -320,5 +322,26 @@ func TestManifest_GetManifestFromStorage_AllEntryTypes(t *testing.T) {
 	}
 	if symlink.SymlinkTo != "file.txt" {
 		t.Errorf("Expected symlink target 'file.txt', got '%s'", symlink.SymlinkTo)
+	}
+}
+
+func TestManifest_GetManifestFromStorage_UnreadableSource(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "nonexistent")
+	factory, err := storage.NewFactory(path)
+	if err != nil {
+		t.Fatalf("Failed to create storage factory: %v", err)
+	}
+	stor, err := factory.Create()
+	if err != nil {
+		t.Fatalf("Failed to create storage: %v", err)
+	}
+
+	manifest := &Manifest{ChunkSize: 1024}
+	_, err = manifest.getManifestFromStorage(stor, 10)
+	if err == nil {
+		t.Fatal("Expected error for unreadable source")
+	}
+	if !strings.Contains(err.Error(), path) {
+		t.Errorf("Expected error naming %s, got: %v", path, err)
 	}
 }
