@@ -92,7 +92,6 @@ func NewPeerDownloader(mainContext *MainContext, host string, numPeerConcurrent 
 					if !isValid {
 						utils.ErrorPrintf("Failed to verify checksum.: (%s) peer has different checksum", downloader.Host)
 						downloader.cancelUpdate()
-						mainContext.ExitCode.Store(1)
 						mainContext.DownloadCancel()
 						return
 					}
