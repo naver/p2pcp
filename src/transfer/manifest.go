@@ -138,6 +138,9 @@ func (manifest *Manifest) getManifestFromStorage(storage storage.Storage, maxFil
 		}
 		return nil
 	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to walk the storage: %s", err.Error())
+	}
 
 	chunks := types.BuildChunks(manifest.Files, manifest.ChunkSize, maxFileCountPerChunk)
 	checksum, err := manifest.computeChecksum(chunks)
