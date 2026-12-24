@@ -26,6 +26,7 @@ type ChunkManager struct {
 	chunks             []types.Chunk
 	chunkChecksums     []uint64
 	chunkChecksumGroup singleflight.Group
+	doneCount          atomic.Int64
 }
 
 func NewChunkManager(dirSrc storage.Storage, peerListProvider peers.Provider, peerWaitTimeout time.Duration, chunkSize int64, maxFileCountPerChunk int) (*ChunkManager, error) {
@@ -164,13 +165,19 @@ func (chunkManager *ChunkManager) GetChunkStatus(chunkIndex int) types.ChunkStat
 	return chunkManager.chunks[chunkIndex].GetStatus()
 }
 
-func (chunkManager *ChunkManager) SetChunkStatusDone(chunkIndex int, updatedAt time.Time) {
-	chunkManager.chunks[chunkIndex].SetStatus(types.ChunkStatusDone)
+// SetChunkStatusDone reports whether this call made the last chunk done, whichever downloader received the others.
+func (chunkManager *ChunkManager) SetChunkStatusDone(chunkIndex int, updatedAt time.Time) bool {
+	previous := chunkManager.chunks[chunkIndex].SwapStatus(types.ChunkStatusDone)
 	chunkManager.chunks[chunkIndex].SetUpdatedAt(updatedAt)
+	if previous == types.ChunkStatusDone {
+		return false
+	}
+	return chunkManager.doneCount.Add(1) == int64(len(chunkManager.chunks))
 }
 
+// SetChunkStatusPending returns a chunk whose download failed; only a Downloading chunk changes, so a Done chunk stays counted.
 func (chunkManager *ChunkManager) SetChunkStatusPending(chunkIndex int) {
-	chunkManager.chunks[chunkIndex].SetStatus(types.ChunkStatusPending)
+	chunkManager.chunks[chunkIndex].UpdateStatus(types.ChunkStatusDownloading, types.ChunkStatusPending)
 }
 
 func (chunkManager *ChunkManager) UpdateChunkStatus(chunkIndex int, oldStatus, newStatus types.ChunkStatus) bool {

@@ -277,6 +277,65 @@ func TestExecDownloader_ChunkVariations(t *testing.T) {
 	}
 }
 
+// Like two peers that each hold half of the chunks: neither downloader sees every chunk.
+func TestExecDownloader_ChunksSplitAcrossDownloaders(t *testing.T) {
+	srcStor, _, srcCleanup := testutil.CreateTestStorageDefault(t)
+	defer srcCleanup()
+
+	chunkManager, err := transfer.NewChunkManager(srcStor, nil, 0, 500, 1)
+	if err != nil {
+		t.Fatalf("Failed to create chunk manager: %v", err)
+	}
+	count := chunkManager.GetChunkCount()
+	if count < 2 {
+		t.Fatalf("Expected at least 2 chunks, got %d", count)
+	}
+
+	dstStor, _, dstCleanup := testutil.CreateEmptyTestStorage(t)
+	defer dstCleanup()
+	if err := transfer.SetupTransfer(chunkManager, dstStor); err != nil {
+		t.Fatalf("SetupTransfer failed: %v", err)
+	}
+
+	mainContext := createTestMainContextForDownloaderTest(t, srcStor, dstStor, chunkManager)
+	defer mainContext.DownloadCancel()
+
+	all := make([]int, count)
+	for i := range all {
+		all[i] = i
+	}
+	halves := map[string][]int{"FirstHalf": all[:count/2], "SecondHalf": all[count/2:]}
+
+	done := make(chan struct{}, len(halves))
+	for name, half := range halves {
+		downloader := NewMockDownloader(name, chunkManager, srcStor)
+		downloader.queue = transfer.NewChunkQueue()
+		downloader.queue.PushShuffledList(half)
+
+		go func() {
+			execDownloader(mainContext, downloader, 1)
+			done <- struct{}{}
+		}()
+	}
+
+	timeout := time.After(5 * time.Second)
+	for finished := 0; finished < len(halves); finished++ {
+		select {
+		case <-done:
+		case <-timeout:
+			// Stop the downloaders first, so they do not outlive this test and race with the next one.
+			mainContext.DownloadCancel()
+			for ; finished < len(halves); finished++ {
+				<-done
+			}
+			t.Fatal("Timeout: the download did not end after every chunk was received")
+		}
+	}
+	if !mainContext.Completed.Load() {
+		t.Error("Expected Completed to be true")
+	}
+}
+
 func TestExecDownloader_InvalidDownloader(t *testing.T) {
 	srcStor, _, srcCleanup := testutil.CreateTestStorageDefault(t)
 	defer srcCleanup()
@@ -380,12 +439,6 @@ func TestChunkStatusTransitions(t *testing.T) {
 	chunkManager.SetChunkStatusDone(chunkIndex, time.Now())
 	if chunkManager.GetChunkStatus(chunkIndex) != types.ChunkStatusDone {
 		t.Error("Status should be Done after SetChunkStatusDone")
-	}
-
-	// Set back to Pending
-	chunkManager.SetChunkStatusPending(chunkIndex)
-	if chunkManager.GetChunkStatus(chunkIndex) != types.ChunkStatusPending {
-		t.Error("Status should be Pending after SetChunkStatusPending")
 	}
 }
 

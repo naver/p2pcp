@@ -118,7 +118,15 @@ func TestChunkManager_ChunkStatus(t *testing.T) {
 		t.Errorf("Expected downloading status, got %v", status)
 	}
 
+	// A failed download returns the chunk to Pending
+	manager.SetChunkStatusPending(chunkIndex)
+	status = manager.GetChunkStatus(chunkIndex)
+	if status != types.ChunkStatusPending {
+		t.Errorf("Expected pending status, got %v", status)
+	}
+
 	// Set status to Done
+	manager.UpdateChunkStatus(chunkIndex, types.ChunkStatusPending, types.ChunkStatusDownloading)
 	now := time.Now()
 	manager.SetChunkStatusDone(chunkIndex, now)
 
@@ -127,11 +135,34 @@ func TestChunkManager_ChunkStatus(t *testing.T) {
 		t.Errorf("Expected done status, got %v", status)
 	}
 
-	// Set back to Pending
+	// A done chunk is not returned to Pending
 	manager.SetChunkStatusPending(chunkIndex)
 	status = manager.GetChunkStatus(chunkIndex)
-	if status != types.ChunkStatusPending {
-		t.Errorf("Expected pending status, got %v", status)
+	if status != types.ChunkStatusDone {
+		t.Errorf("Expected done status to stay, got %v", status)
+	}
+}
+
+func TestChunkManager_SetChunkStatusDone_ReportsLastChunk(t *testing.T) {
+	stor, cleanup := createTestStorageWithChunks(t, 100, 3)
+	defer cleanup()
+
+	manager, err := NewChunkManager(stor, nil, 0, 100, 1)
+	if err != nil {
+		t.Fatalf("Failed to create chunk manager: %v", err)
+	}
+	count := manager.GetChunkCount()
+
+	for i := 0; i < count-1; i++ {
+		if manager.SetChunkStatusDone(i, time.Now()) {
+			t.Errorf("Chunk %d of %d was reported as the last", i, count)
+		}
+	}
+	if manager.SetChunkStatusDone(0, time.Now()) {
+		t.Error("A chunk set to Done twice was counted twice")
+	}
+	if !manager.SetChunkStatusDone(count-1, time.Now()) {
+		t.Error("The last chunk was not reported")
 	}
 }
 

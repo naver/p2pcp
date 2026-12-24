@@ -161,7 +161,7 @@ func DownloadFiles(mainContext *MainContext) error {
 
 	wg.Wait()
 
-	// Every early stop only cancels DownloadCtx, so Completed is the only sign that every chunk arrived.
+	// Every early stop only cancels DownloadCtx; Completed is set only when the last chunk is done.
 	if !mainContext.Completed.Load() {
 		mainContext.Statistics.SetElapsed(time.Since(t0))
 		return errors.New("download stopped before all chunks were received")
@@ -202,18 +202,6 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 		mainContext.DownloadCancel()
 		mainContext.Completed.Store(true)
 		utils.DebugPrintf("[%s] download job done.", nameDownloader)
-	}
-
-	var numCompleted atomic.Int64
-	CompleteOne := func() {
-		numCompleted.Add(1)
-
-		// Download of all chunks is complete.
-		if numCompleted.Load() == int64(mainContext.ChunkManager.GetChunkCount()) {
-			mainContext.DownloadCancel()
-			mainContext.Completed.Store(true)
-			utils.DebugPrintf("[%s] download job done.", nameDownloader)
-		}
 	}
 
 	var wgWorker sync.WaitGroup
@@ -260,9 +248,13 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 			t1 := time.Now()
 
 			if err == nil {
-				mainContext.ChunkManager.SetChunkStatusDone(chunkIndex, t1)
+				allDone := mainContext.ChunkManager.SetChunkStatusDone(chunkIndex, t1)
 				utils.DebugPrintf("[%s] downloaded %d bytes of chunk:%v, elapsed:%v", nameDownloader, length, chunkIndex, t1.Sub(t0))
-				CompleteOne()
+				if allDone {
+					mainContext.DownloadCancel()
+					mainContext.Completed.Store(true)
+					utils.DebugPrintf("[%s] download job done.", nameDownloader)
+				}
 
 				mainContext.LastUpdatedAt.Store(t1)
 
@@ -317,8 +309,7 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 				queue.PushBack(chunkIndex)
 
 			case types.ChunkStatusDone:
-				// Chunk already transferred by another downloader. Marking as completed in this downloader as well.
-				CompleteOne()
+				// Chunk already transferred by another downloader.
 			}
 		} else {
 			// Queue is empty, waiting.
