@@ -163,14 +163,14 @@ func (manifest *Manifest) getManifestFromPeerList(peerListProvider peers.Provide
 
 		peerList, err := peerListProvider.GetPeers(ctx)
 		if err != nil {
-			utils.DebugPrintf("Failed to getting peer list from provider.: %s", err.Error())
+			utils.DebugPrintf("Failed to get peer list from provider: %s", err.Error())
 		} else {
 			for _, peer := range peerList {
 				chunks, err := manifest.getManifestFromPeer(peer, maxFileCountPerChunk)
 				if err == nil {
 					return chunks, nil
 				}
-				utils.DebugPrintf("Failed to getting manifest from peer.: (%s) %s", peer, err.Error())
+				utils.DebugPrintf("Failed to get manifest from peer: (%s) %s", peer, err.Error())
 			}
 		}
 
