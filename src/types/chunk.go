@@ -113,10 +113,6 @@ func (c *Chunk) SetStatus(status ChunkStatus) {
 	c.status.Store(int32(status))
 }
 
-func (c *Chunk) SwapStatus(status ChunkStatus) ChunkStatus {
-	return ChunkStatus(c.status.Swap(int32(status)))
-}
-
 func (c *Chunk) UpdateStatus(oldStatus, newStatus ChunkStatus) bool {
 	return c.status.CompareAndSwap(int32(oldStatus), int32(newStatus))
 }

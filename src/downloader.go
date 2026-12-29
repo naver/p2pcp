@@ -161,8 +161,8 @@ func DownloadFiles(mainContext *MainContext) error {
 
 	wg.Wait()
 
-	// Every early stop only cancels DownloadCtx; Completed is set only when the last chunk is done.
-	if !mainContext.Completed.Load() {
+	// The last chunk and an early stop both end the download by canceling DownloadCtx.
+	if !mainContext.ChunkManager.AllChunksDone() {
 		mainContext.Statistics.SetElapsed(time.Since(t0))
 		return errors.New("download stopped before all chunks were received")
 	}
@@ -187,6 +187,8 @@ func DownloadFiles(mainContext *MainContext) error {
 		}
 	}
 
+	mainContext.Completed.Store(true)
+
 	mainContext.Command.RunOnComplete(mainContext.ChunkManager.GetFileCount(), mainContext.Statistics.GetBytesReceivedTotal(), elapsed.String())
 
 	utils.DebugPrintf("All download workers finished.")
@@ -200,7 +202,6 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 	// No chunks to download.
 	if mainContext.ChunkManager.GetChunkCount() == 0 {
 		mainContext.DownloadCancel()
-		mainContext.Completed.Store(true)
 		utils.DebugPrintf("[%s] download job done.", nameDownloader)
 	}
 
@@ -252,7 +253,6 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 				utils.DebugPrintf("[%s] downloaded %d bytes of chunk:%v, elapsed:%v", nameDownloader, length, chunkIndex, t1.Sub(t0))
 				if allDone {
 					mainContext.DownloadCancel()
-					mainContext.Completed.Store(true)
 					utils.DebugPrintf("[%s] download job done.", nameDownloader)
 				}
 

@@ -139,7 +139,7 @@ type MainContext struct {
 	DownloadCancel context.CancelFunc
 
 	// === State Management ===
-	Completed     atomic.Bool
+	Completed     atomic.Bool // what /completed and /chunk report: files are final (permissions applied, -verify-on-complete passed), or only -src is served
 	ServeOnly     bool
 	LastSentAt    utils.AtomicTime
 	LastUpdatedAt utils.AtomicTime
