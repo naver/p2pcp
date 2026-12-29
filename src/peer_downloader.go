@@ -189,7 +189,11 @@ func (downloader *PeerDownloader) RequestDownload(chunkIndex int, withChecksum b
 		}
 
 		checksum, err := ParseDigest(header)
-		return checksum, readCloser, err
+		if err != nil {
+			readCloser.Close()
+			return 0, nil, err
+		}
+		return checksum, readCloser, nil
 	} else {
 		_, readCloser, err := downloader.HttpClient.Request(url, options...)
 		return 0, readCloser, err
