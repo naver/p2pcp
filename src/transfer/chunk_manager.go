@@ -65,23 +65,28 @@ func (chunkManager *ChunkManager) WriteChunk(storage storage.Storage, chunkIndex
 		actualReader = io.TeeReader(reader, hash)
 	}
 
+	fileRanges := chunkManager.chunks[chunkIndex].FileRanges
 	var length int64
-	for _, fileChunk := range chunkManager.chunks[chunkIndex].FileRanges {
+	for _, fileChunk := range fileRanges {
 		file := &chunkManager.manifest.Files[fileChunk.FileIndex]
 		n, err := storage.Write(file, fileChunk.StartOffset, fileChunk.EndOffset-fileChunk.StartOffset, actualReader)
 		if err != nil {
 			return 0, err
 		}
 		length += n
-
-		if file.DecrementRemainingChunkCount() == 0 {
-			path := filepath.Join(storage.GetBaseDirectory(), file.Name)
-			onFileComplete(path, file.Size)
-		}
 	}
 
 	if hash != nil && hash.Sum64() != expectedChecksum {
 		return 0, fmt.Errorf("checksum mismatch")
+	}
+
+	// A failed chunk is downloaded again, so it is counted toward its files only after the whole chunk succeeds.
+	for _, fileChunk := range fileRanges {
+		file := &chunkManager.manifest.Files[fileChunk.FileIndex]
+		if file.DecrementRemainingChunkCount() == 0 {
+			path := filepath.Join(storage.GetBaseDirectory(), file.Name)
+			onFileComplete(path, file.Size)
+		}
 	}
 
 	return length, nil

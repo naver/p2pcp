@@ -8,8 +8,10 @@ import (
 	"bytes"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -549,6 +551,83 @@ func TestChunkManager_WriteChunk_ChecksumVerification(t *testing.T) {
 			t.Errorf("WriteChunk with zero checksum should skip verification, got: %v", err)
 		}
 	})
+}
+
+// Like a downloader that retries every chunk, first after its connection drops and then after a checksum mismatch.
+func TestChunkManager_WriteChunk_CompletesFileOnlyAfterAllItsChunksSucceed(t *testing.T) {
+	// With 100-byte chunks, chunk 1 holds the end of a.txt and the start of b.txt, so cutting it one byte short still writes the a.txt part.
+	files := map[string][]byte{
+		"a.txt": bytes.Repeat([]byte("a"), 150),
+		"b.txt": bytes.Repeat([]byte("b"), 100),
+	}
+	srcStor, _, srcCleanup := testutil.CreateTestStorage(t, testutil.TestStorageOptions{Files: files})
+	defer srcCleanup()
+
+	dstStor, _, dstCleanup := testutil.CreateEmptyTestStorage(t)
+	defer dstCleanup()
+
+	manager, err := NewChunkManager(srcStor, nil, 0, 100, 10)
+	if err != nil {
+		t.Fatalf("NewChunkManager failed: %v", err)
+	}
+	for i := range manager.manifest.Files {
+		if err := dstStor.PrepareEntry(&manager.manifest.Files[i]); err != nil {
+			t.Fatalf("Failed to prepare file: %v", err)
+		}
+	}
+
+	var reported []string
+	onFileComplete := func(path string, size int64) {
+		name, _ := filepath.Rel(dstStor.GetBaseDirectory(), path)
+		reported = append(reported, name)
+		if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, files[name]) {
+			t.Errorf("%s was reported complete before it matched the source", name)
+		}
+	}
+
+	// Backwards, so that the chunk holding the end of a file is not the last of its chunks to arrive.
+	for i := manager.GetChunkCount() - 1; i >= 0; i-- {
+		checksum, err := manager.ComputeChunkChecksum(srcStor, i)
+		if err != nil {
+			t.Fatalf("ComputeChunkChecksum failed: %v", err)
+		}
+		reader := manager.GetChunkReader(srcStor, i)
+		data, err := io.ReadAll(reader)
+		reader.Close()
+		if err != nil {
+			t.Fatalf("Failed to read chunk %d: %v", i, err)
+		}
+		corrupted := make([]byte, len(data))
+		for j := range data {
+			corrupted[j] = data[j] ^ 0xff
+		}
+
+		attempts := []struct {
+			name     string
+			data     []byte
+			checksum uint64
+			succeeds bool
+		}{
+			{"cut off", data[:len(data)-1], 0, false}, // without -verify-on-complete
+			{"corrupted", corrupted, checksum, false},
+			{"intact", data, checksum, true},
+		}
+		for _, attempt := range attempts {
+			before := len(reported)
+			_, err := manager.WriteChunk(dstStor, i, bytes.NewReader(attempt.data), attempt.checksum, onFileComplete)
+			if attempt.succeeds != (err == nil) {
+				t.Fatalf("WriteChunk of chunk %d (%s) returned %v", i, attempt.name, err)
+			}
+			if err != nil && len(reported) != before {
+				t.Errorf("WriteChunk of chunk %d (%s) failed but reported %v complete", i, attempt.name, reported[before:])
+			}
+		}
+	}
+
+	slices.Sort(reported)
+	if want := slices.Sorted(maps.Keys(files)); !slices.Equal(reported, want) {
+		t.Errorf("Reported %v complete, want each of %v once", reported, want)
+	}
 }
 
 func TestChunkManager_GetChunkReader(t *testing.T) {
