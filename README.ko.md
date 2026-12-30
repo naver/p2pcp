@@ -97,7 +97,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-chunk-size` (int64, 기본 16777216=16MiB, 최대 134217728=128MiB): 전송 청크 크기(바이트 단위).
 - `-files-per-chunk` (int, 기본 5): 청크당 최대 파일 수.
 - `-write-buffer-size` (int, 기본 1048576=1MiB, 최대 134217728=128MiB): 받은 데이터를 파일에 쓸 때 쓰는 버퍼 크기(바이트 단위). 도는 전송 작업마다 버퍼 하나를 씁니다. 청크 크기보다 크게 잡아도 쓰기 횟수는 더 줄지 않습니다.
-- `-verify-on-complete` (bool, 기본 false): 전체 완료 후 해시 검증 수행.
+- `-verify-on-complete` (bool, 기본 false): 받는 동안 청크마다 해시를 비교하고, 다운로드가 끝나면 받은 항목을 확인합니다.
 - `-execute-on-complete` (string): 전체 완료 시 실행할 커맨드. 템플릿: `%{elapsed_time}`, `%{file_count}`, `%{total_file_size}`.
 - `-execute-on-each-file-complete` (string): 파일 완료 시 실행. 템플릿: `%{file_path}`, `%{file_size}`.
 - `-command-timeout` (duration, 기본 10s): 후처리 커맨드 타임아웃.
@@ -160,8 +160,10 @@ p2pcp는 `-peer-registry-heartbeat-url`로 지정된 엔드포인트에 주기�
 - `-sync-interval` (duration, 기본 2000ms): 피어 간 가용 청크 동기화 주기.
 
 ## 무결성 검증(해시)
-- 기본 해시는 `xxh3`이며, HTTP `Digest` 헤더를 통해 검증합니다.
-- `-verify-on-complete`로 전체 완료 후 해시 검증을 수행할 수 있습니다.
+- `-verify-on-complete`를 켜면 두 단계로 확인합니다.
+  - 받는 동안: 청크마다 `xxh3` 해시를 비교하고, 다르면 그 청크를 다시 받습니다. 피어는 해시를 HTTP `Digest` 헤더로 보냅니다.
+  - 다 받은 뒤: 매니페스트의 항목이 `-dst`에 모두 있고 크기, 권한, 심볼릭 링크 대상이 같은지 확인합니다. 파일 내용을 다시 읽지는 않습니다. 실패하면 `-execute-on-complete`를 실행하지 않고 종료 코드 1로 끝납니다.
+- 받는 노드마다 켜세요. 이 옵션 없이 받은 피어는 청크를 내줄 때 자기 데이터로 해시를 만듭니다. 그래서 그 데이터가 깨져 있어도 받는 쪽이 알아채지 못합니다.
 
 ## 버전 호환성
 - 피어 간 통신은 주요(major) 버전이 동일해야 합니다. 주요 버전이 다르면 전송을 거부합니다.
