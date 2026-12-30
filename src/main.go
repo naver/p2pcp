@@ -49,7 +49,7 @@ var (
 	flagMaxFileCountPerChunk      = flag.Int("files-per-chunk", 5, "Maximum count of files per chunk.")
 	flagChunkSize                 = flag.Int64("chunk-size", 16777216, "Size of each transfer chunk in bytes.")
 	flagWriteBufferSize           = flag.Int("write-buffer-size", constants.DefaultWriteBufferSize, "Size of the buffer in bytes that collects received data before writing it to a file. Each running transfer job holds one buffer, up to (peers x -peer-num-concurrent + -local-num-concurrent) buffers.")
-	flagVerifyOnComplete          = flag.Bool("verify-on-complete", false, "Verify file integrity by comparing hash values after all files are transferred.")
+	flagVerifyOnComplete          = flag.Bool("verify-on-complete", false, "Check each chunk's hash while downloading, and the received entries after the download.")
 	flagExecuteOnComplete         = flag.String("execute-on-complete", "", "Run command after all files complete.")
 	flagExecuteOnEachFileComplete = flag.String("execute-on-each-file-complete", "", "Run command after each file completes.")
 	flagCommandTimeout            = flag.Duration("command-timeout", 10*time.Second, "Timeout for command execution. Commands that exceed this timeout are terminated with SIGKILL.")

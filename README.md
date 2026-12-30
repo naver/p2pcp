@@ -99,7 +99,7 @@ p2pcp -dst /dst -peer-list-a p2pcp-service.default.svc.cluster.local -exit-compl
 - `-chunk-size` (int64, default 16777216=16MiB, max 134217728=128MiB): Chunk size in bytes.
 - `-files-per-chunk` (int, default 5): Maximum number of files per chunk.
 - `-write-buffer-size` (int, default 1048576=1MiB, max 134217728=128MiB): Buffer size in bytes for writing received data to files. Each running transfer job holds one buffer. A buffer larger than the chunk size does not reduce writes further.
-- `-verify-on-complete` (bool, default false): Verify hashes after all transfers.
+- `-verify-on-complete` (bool, default false): Check each chunk's hash while downloading, and the received entries after the download.
 - `-execute-on-complete` (string): Command on all-files complete. Templates: `%{elapsed_time}`, `%{file_count}`, `%{total_file_size}`.
 - `-execute-on-each-file-complete` (string): Command on each-file complete. Templates: `%{file_path}`, `%{file_size}`.
 - `-command-timeout` (duration, default 10s): Timeout for post-processing commands.
@@ -162,8 +162,10 @@ Specify this endpoint URL in `-peer-list-url` and p2pcp will periodically poll t
 - `-sync-interval` (duration, default 2000ms): Synchronize available chunks across peers.
 
 ## Integrity verification (hash)
-- Default digest is `xxh3` and verification uses the HTTP `Digest` header.
-- Use `-verify-on-complete` to verify after overall completion.
+- `-verify-on-complete` checks the data in two steps.
+  - While downloading: each chunk's `xxh3` hash is checked, and a chunk that does not match is downloaded again. Peers send the hash in the HTTP `Digest` header.
+  - After the download: every entry in the manifest must exist in `-dst` with the same size, permissions, and symlink target. The files are not read back. If this fails, p2pcp exits with status 1 without running `-execute-on-complete`.
+- Use it on every node that downloads. A peer that received a chunk without it hashes its own copy when it serves the chunk, so damage already in that copy goes unnoticed.
 
 ## Version compatibility
 - Peers must share the same major version. Transfers are rejected otherwise.
