@@ -6,9 +6,12 @@ package main
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -36,6 +39,21 @@ func createTestMainContextForDownloaderTest(t *testing.T, srcStor, dstStor stora
 	}
 
 	return mainContext
+}
+
+// watchOnComplete returns a function that reports whether the on-complete command ran; it stops the command runner, so call it once.
+func watchOnComplete(t *testing.T, mainContext *MainContext) func() bool {
+	t.Helper()
+
+	marker := filepath.Join(t.TempDir(), "completed")
+	mainContext.Command = utils.NewCommand("touch "+marker, "", 10*time.Second)
+	mainContext.Command.Run()
+
+	return func() bool {
+		mainContext.Command.Stop()
+		_, err := os.Stat(marker)
+		return err == nil
+	}
 }
 
 // MockDownloader implements Downloader interface for testing
@@ -247,8 +265,8 @@ func TestExecDownloader_ChunkVariations(t *testing.T) {
 
 			select {
 			case <-done:
-				if !mainContext.Completed.Load() {
-					t.Error("Expected Completed to be true")
+				if !chunkManager.AllChunksDone() {
+					t.Error("Expected every chunk to be done")
 				}
 				actualChunksReceived := int(mainContext.Statistics.ChunksReceivedTotal.Load())
 				if actualChunksReceived != tt.expectedChunkCount {
@@ -258,6 +276,127 @@ func TestExecDownloader_ChunkVariations(t *testing.T) {
 				t.Fatal("Timeout waiting for execDownloader to complete")
 			}
 		})
+	}
+}
+
+// runDownloaders runs every downloader to the end; on timeout it cancels the download and still waits, so none outlives the test.
+func runDownloaders(t *testing.T, mainContext *MainContext, downloaders []Downloader, numConcurrent int, timeout time.Duration) {
+	t.Helper()
+
+	done := make(chan struct{}, len(downloaders))
+	for _, downloader := range downloaders {
+		go func() {
+			execDownloader(mainContext, downloader, numConcurrent)
+			done <- struct{}{}
+		}()
+	}
+
+	expired := time.After(timeout)
+	for finished := 0; finished < len(downloaders); finished++ {
+		select {
+		case <-done:
+		case <-expired:
+			mainContext.DownloadCancel()
+			for ; finished < len(downloaders); finished++ {
+				<-done
+			}
+			t.Fatal("Timeout: the download did not end")
+		}
+	}
+}
+
+// Like two peers that each hold half of the chunks: neither downloader sees every chunk.
+func TestExecDownloader_ChunksSplitAcrossDownloaders(t *testing.T) {
+	srcStor, _, srcCleanup := testutil.CreateTestStorageDefault(t)
+	defer srcCleanup()
+
+	chunkManager, err := transfer.NewChunkManager(srcStor, nil, 0, 500, 1)
+	if err != nil {
+		t.Fatalf("Failed to create chunk manager: %v", err)
+	}
+	count := chunkManager.GetChunkCount()
+	if count < 2 {
+		t.Fatalf("Expected at least 2 chunks, got %d", count)
+	}
+
+	dstStor, _, dstCleanup := testutil.CreateEmptyTestStorage(t)
+	defer dstCleanup()
+	if err := transfer.SetupTransfer(chunkManager, dstStor); err != nil {
+		t.Fatalf("SetupTransfer failed: %v", err)
+	}
+
+	mainContext := createTestMainContextForDownloaderTest(t, srcStor, dstStor, chunkManager)
+	defer mainContext.DownloadCancel()
+
+	all := make([]int, count)
+	for i := range all {
+		all[i] = i
+	}
+	halves := map[string][]int{"FirstHalf": all[:count/2], "SecondHalf": all[count/2:]}
+
+	var downloaders []Downloader
+	for name, half := range halves {
+		downloader := NewMockDownloader(name, chunkManager, srcStor)
+		downloader.queue = transfer.NewChunkQueue()
+		downloader.queue.PushShuffledList(half)
+		downloaders = append(downloaders, downloader)
+	}
+
+	runDownloaders(t, mainContext, downloaders, 1, 5*time.Second)
+	if !chunkManager.AllChunksDone() {
+		t.Error("Expected every chunk to be done")
+	}
+}
+
+// failingDownloader fails every fifth request, so its chunks go back to Pending for any downloader to claim again.
+type failingDownloader struct {
+	*MockDownloader
+	requests atomic.Int64
+}
+
+func (d *failingDownloader) RequestDownload(chunkIndex int, withChecksum bool) (uint64, io.ReadCloser, error) {
+	if d.requests.Add(1)%5 == 0 {
+		return 0, nil, errors.New("injected failure")
+	}
+	return d.MockDownloader.RequestDownload(chunkIndex, withChecksum)
+}
+
+// Like peers that all hold every chunk: downloaders compete for each chunk.
+func TestExecDownloader_ChunksSharedByDownloaders(t *testing.T) {
+	srcStor, _, srcCleanup := testutil.CreateTestStorageDefault(t)
+	defer srcCleanup()
+
+	chunkManager, err := transfer.NewChunkManager(srcStor, nil, 0, 16, 1)
+	if err != nil {
+		t.Fatalf("Failed to create chunk manager: %v", err)
+	}
+	count := chunkManager.GetChunkCount()
+	if count < 100 {
+		t.Fatalf("Expected at least 100 chunks, got %d", count)
+	}
+
+	dstStor, _, dstCleanup := testutil.CreateEmptyTestStorage(t)
+	defer dstCleanup()
+	if err := transfer.SetupTransfer(chunkManager, dstStor); err != nil {
+		t.Fatalf("SetupTransfer failed: %v", err)
+	}
+
+	mainContext := createTestMainContextForDownloaderTest(t, srcStor, dstStor, chunkManager)
+	defer mainContext.DownloadCancel()
+
+	var downloaders []Downloader
+	for i := range 4 {
+		downloaders = append(downloaders, &failingDownloader{MockDownloader: NewMockDownloader(fmt.Sprintf("Peer%d", i), chunkManager, srcStor)})
+	}
+
+	runDownloaders(t, mainContext, downloaders, 4, 10*time.Second)
+	for i := range count {
+		if status := chunkManager.GetChunkStatus(i); status != types.ChunkStatusDone {
+			t.Fatalf("Chunk %d of %d is %v after the download ended", i, count, status)
+		}
+	}
+	if !chunkManager.AllChunksDone() {
+		t.Error("Expected each chunk to be counted once")
 	}
 }
 
@@ -377,9 +516,11 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 	tests := []struct {
 		name             string
 		verifyOnComplete bool
+		failVerification bool
 	}{
-		{"WithoutVerification", false},
-		{"WithVerification", true},
+		{"WithoutVerification", false, false},
+		{"WithVerification", true, false},
+		{"VerificationFails", true, true},
 	}
 
 	for _, tt := range tests {
@@ -394,6 +535,9 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 
 			dstStor, dstDir, dstCleanup := testutil.CreateEmptyTestStorage(t)
 			defer dstCleanup()
+			if tt.failVerification {
+				dstStor = walkFailStorage{dstStor}
+			}
 
 			mainContext := createTestMainContextForDownloaderTest(t, srcStor, dstStor, chunkManager)
 			defer mainContext.DownloadCancel()
@@ -411,9 +555,27 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 			*flagTransferIdleTimeout = 0
 			defer func() { *flagTransferIdleTimeout = oldIdleTimeout }()
 
+			onCompleteRan := watchOnComplete(t, mainContext)
+
 			err = DownloadFiles(mainContext)
+			if tt.failVerification {
+				if err == nil {
+					t.Error("Expected an error when verification fails")
+				}
+				if onCompleteRan() {
+					t.Error("Expected the on-complete command not to run")
+				}
+				if mainContext.Completed.Load() {
+					t.Error("Expected Completed to stay false")
+				}
+				return
+			}
 			if err != nil {
 				t.Fatalf("DownloadFiles failed: %v", err)
+			}
+
+			if !onCompleteRan() {
+				t.Error("Expected the on-complete command to run")
 			}
 
 			if !mainContext.Completed.Load() {
@@ -426,10 +588,6 @@ func TestDownloadFiles_LocalOnly(t *testing.T) {
 
 			if mainContext.Statistics.Elapsed == 0 {
 				t.Error("Expected non-zero elapsed time")
-			}
-
-			if mainContext.ExitCode.Load() != 0 {
-				t.Errorf("Expected ExitCode 0, got %d", mainContext.ExitCode.Load())
 			}
 
 			// Verify actual file content matches source
@@ -498,12 +656,30 @@ func TestDownloadFiles_IdleTimeout(t *testing.T) {
 	*flagTransferIdleTimeout = 1 * time.Second
 	defer func() { *flagTransferIdleTimeout = oldIdleTimeout }()
 
-	// DownloadFiles should timeout since no downloader is running
-	_ = DownloadFiles(mainContext)
+	onCompleteRan := watchOnComplete(t, mainContext)
 
-	if mainContext.ExitCode.Load() != 1 {
-		t.Errorf("Expected ExitCode 1 (timeout), got %d", mainContext.ExitCode.Load())
+	// DownloadFiles should timeout since no downloader is running
+	err = DownloadFiles(mainContext)
+	if err == nil {
+		t.Error("Expected an error after the idle timeout")
 	}
+
+	if mainContext.Statistics.Elapsed == 0 {
+		t.Error("Expected the elapsed time to be recorded")
+	}
+
+	if onCompleteRan() {
+		t.Error("Expected the on-complete command not to run")
+	}
+}
+
+// walkFailStorage makes VerifyTransfer fail: it cannot list the destination.
+type walkFailStorage struct {
+	storage.Storage
+}
+
+func (s walkFailStorage) Walk(path string, fn func(types.Entry) error) error {
+	return errors.New("walk failed")
 }
 
 func TestPeerDownloadersFinWithRemaining(t *testing.T) {

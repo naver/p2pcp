@@ -79,6 +79,15 @@ func TestLocalStorage_PrepareEntry_Dir(t *testing.T) {
 	if !info.IsDir() {
 		t.Error("Expected path to be a directory")
 	}
+	for _, name := range []string{"testdir", "testdir/subdir"} {
+		info, err := os.Stat(filepath.Join(tmpDir, name))
+		if err != nil {
+			t.Fatalf("Failed to stat %s: %v", name, err)
+		}
+		if info.Mode().Perm() != 0700 {
+			t.Errorf("Expected %s to be created with perm 0700, got %o", name, info.Mode().Perm())
+		}
+	}
 }
 
 func TestLocalStorage_PrepareEntry_EmptyFile(t *testing.T) {
@@ -102,6 +111,9 @@ func TestLocalStorage_PrepareEntry_EmptyFile(t *testing.T) {
 	}
 	if info.Size() != 0 {
 		t.Errorf("Expected file size 0, got %d", info.Size())
+	}
+	if info.Mode().Perm() != 0600 {
+		t.Errorf("Expected file to be created with perm 0600, got %o", info.Mode().Perm())
 	}
 }
 
@@ -127,6 +139,9 @@ func TestLocalStorage_PrepareEntry_File(t *testing.T) {
 	}
 	if info.Size() != fileEntry.Size {
 		t.Errorf("Expected file size %d, got %d", fileEntry.Size, info.Size())
+	}
+	if info.Mode().Perm() != 0600 {
+		t.Errorf("Expected file to be created with perm 0600, got %o", info.Mode().Perm())
 	}
 }
 

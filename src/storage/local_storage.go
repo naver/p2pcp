@@ -70,6 +70,7 @@ func (storage *LocalStorage) Prepare() error {
 	return os.MkdirAll(storage.BaseDir, os.ModePerm)
 }
 
+// PrepareEntry creates entries owner-only: a download that stops early never reaches CommitEntry, which applies the source permissions.
 func (storage *LocalStorage) PrepareEntry(entry types.Entry) error {
 	fullPath := filepath.Join(storage.BaseDir, entry.GetName())
 
@@ -78,7 +79,7 @@ func (storage *LocalStorage) PrepareEntry(entry types.Entry) error {
 		// Set directory permissions if the path already exists.
 		os.Chmod(fullPath, 0700)
 
-		err := os.MkdirAll(fullPath, os.ModePerm)
+		err := os.MkdirAll(fullPath, 0700)
 		if err != nil {
 			utils.ErrorPrintf("Failed to create directory.: (%s) %s", e.Name, err.Error())
 			return err
@@ -102,7 +103,7 @@ func (storage *LocalStorage) PrepareEntry(entry types.Entry) error {
 			os.Chmod(fullPath, 0600)
 
 			// Files with a length of 0 do not require downloading; they only need to be created.
-			localFile, err := os.OpenFile(fullPath, os.O_CREATE|os.O_TRUNC, os.ModePerm)
+			localFile, err := os.OpenFile(fullPath, os.O_CREATE|os.O_TRUNC, 0600)
 			if err != nil {
 				return err
 			}
@@ -120,7 +121,7 @@ func (storage *LocalStorage) PrepareEntry(entry types.Entry) error {
 			os.Chmod(fullPath, 0600)
 
 			var localFile *os.File
-			localFile, err = os.OpenFile(fullPath, os.O_CREATE|os.O_RDWR, os.ModePerm)
+			localFile, err = os.OpenFile(fullPath, os.O_CREATE|os.O_RDWR, 0600)
 			if err != nil {
 				return err
 			}

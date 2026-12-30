@@ -26,6 +26,7 @@ type ChunkManager struct {
 	chunks             []types.Chunk
 	chunkChecksums     []uint64
 	chunkChecksumGroup singleflight.Group
+	doneCount          atomic.Int64 // each chunk is set Done once, by the worker it was claimed for
 }
 
 func NewChunkManager(dirSrc storage.Storage, peerListProvider peers.Provider, peerWaitTimeout time.Duration, chunkSize int64, maxFileCountPerChunk int) (*ChunkManager, error) {
@@ -164,9 +165,15 @@ func (chunkManager *ChunkManager) GetChunkStatus(chunkIndex int) types.ChunkStat
 	return chunkManager.chunks[chunkIndex].GetStatus()
 }
 
-func (chunkManager *ChunkManager) SetChunkStatusDone(chunkIndex int, updatedAt time.Time) {
+// SetChunkStatusDone marks the chunk as done and returns true if all chunks are now done.
+func (chunkManager *ChunkManager) SetChunkStatusDone(chunkIndex int, updatedAt time.Time) bool {
 	chunkManager.chunks[chunkIndex].SetStatus(types.ChunkStatusDone)
 	chunkManager.chunks[chunkIndex].SetUpdatedAt(updatedAt)
+	return chunkManager.doneCount.Add(1) == int64(len(chunkManager.chunks))
+}
+
+func (chunkManager *ChunkManager) AllChunksDone() bool {
+	return chunkManager.doneCount.Load() == int64(len(chunkManager.chunks))
 }
 
 func (chunkManager *ChunkManager) SetChunkStatusPending(chunkIndex int) {

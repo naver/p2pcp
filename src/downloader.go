@@ -5,6 +5,7 @@
 package main
 
 import (
+	"errors"
 	"io"
 	"sync"
 	"sync/atomic"
@@ -150,7 +151,6 @@ func DownloadFiles(mainContext *MainContext) error {
 				case <-ticker.C:
 					if time.Since(mainContext.LastUpdatedAt.Load()) >= *flagTransferIdleTimeout {
 						utils.ErrorPrintf("Transfer idle timeout %v exceeded.", *flagTransferIdleTimeout)
-						mainContext.ExitCode.Store(1)
 						mainContext.DownloadCancel()
 						return
 					}
@@ -160,6 +160,12 @@ func DownloadFiles(mainContext *MainContext) error {
 	}
 
 	wg.Wait()
+
+	// The last chunk and an early stop both end the download by canceling DownloadCtx.
+	if !mainContext.ChunkManager.AllChunksDone() {
+		mainContext.Statistics.SetElapsed(time.Since(t0))
+		return errors.New("download stopped before all chunks were received")
+	}
 
 	err = transfer.CompleteTransfer(mainContext.ChunkManager, mainContext.Dst)
 	if err != nil {
@@ -173,13 +179,15 @@ func DownloadFiles(mainContext *MainContext) error {
 
 	if *flagVerifyOnComplete {
 		utils.DebugPrintf("Verification of the destination file has started.")
-
-		if !transfer.VerifyTransfer(mainContext.ChunkManager, mainContext.Dst) {
-			mainContext.ExitCode.Store(1)
-		}
-
+		valid := transfer.VerifyTransfer(mainContext.ChunkManager, mainContext.Dst)
 		utils.DebugPrintf("Verification of the destination file has ended.")
+
+		if !valid {
+			return errors.New("received files do not match the manifest")
+		}
 	}
+
+	mainContext.Completed.Store(true)
 
 	mainContext.Command.RunOnComplete(mainContext.ChunkManager.GetFileCount(), mainContext.Statistics.GetBytesReceivedTotal(), elapsed.String())
 
@@ -194,20 +202,7 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 	// No chunks to download.
 	if mainContext.ChunkManager.GetChunkCount() == 0 {
 		mainContext.DownloadCancel()
-		mainContext.Completed.Store(true)
 		utils.DebugPrintf("[%s] download job done.", nameDownloader)
-	}
-
-	var numCompleted atomic.Int64
-	CompleteOne := func() {
-		numCompleted.Add(1)
-
-		// Download of all chunks is complete.
-		if numCompleted.Load() == int64(mainContext.ChunkManager.GetChunkCount()) {
-			mainContext.DownloadCancel()
-			mainContext.Completed.Store(true)
-			utils.DebugPrintf("[%s] download job done.", nameDownloader)
-		}
 	}
 
 	var wgWorker sync.WaitGroup
@@ -254,9 +249,12 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 			t1 := time.Now()
 
 			if err == nil {
-				mainContext.ChunkManager.SetChunkStatusDone(chunkIndex, t1)
+				allDone := mainContext.ChunkManager.SetChunkStatusDone(chunkIndex, t1)
 				utils.DebugPrintf("[%s] downloaded %d bytes of chunk:%v, elapsed:%v", nameDownloader, length, chunkIndex, t1.Sub(t0))
-				CompleteOne()
+				if allDone {
+					mainContext.DownloadCancel()
+					utils.DebugPrintf("[%s] download job done.", nameDownloader)
+				}
 
 				mainContext.LastUpdatedAt.Store(t1)
 
@@ -311,8 +309,7 @@ func execDownloader(mainContext *MainContext, downloader Downloader, numPeerConc
 				queue.PushBack(chunkIndex)
 
 			case types.ChunkStatusDone:
-				// Chunk already transferred by another downloader. Marking as completed in this downloader as well.
-				CompleteOne()
+				// Chunk already transferred by another downloader.
 			}
 		} else {
 			// Queue is empty, waiting.

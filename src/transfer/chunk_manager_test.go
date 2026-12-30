@@ -135,6 +135,32 @@ func TestChunkManager_ChunkStatus(t *testing.T) {
 	}
 }
 
+func TestChunkManager_SetChunkStatusDone_ReportsLastChunk(t *testing.T) {
+	stor, cleanup := createTestStorageWithChunks(t, 100, 3)
+	defer cleanup()
+
+	manager, err := NewChunkManager(stor, nil, 0, 100, 1)
+	if err != nil {
+		t.Fatalf("Failed to create chunk manager: %v", err)
+	}
+	count := manager.GetChunkCount()
+
+	for i := 0; i < count-1; i++ {
+		if manager.SetChunkStatusDone(i, time.Now()) {
+			t.Errorf("Chunk %d of %d was reported as the last", i, count)
+		}
+	}
+	if manager.AllChunksDone() {
+		t.Error("AllChunksDone is true before the last chunk")
+	}
+	if !manager.SetChunkStatusDone(count-1, time.Now()) {
+		t.Error("The last chunk was not reported")
+	}
+	if !manager.AllChunksDone() {
+		t.Error("AllChunksDone is false after the last chunk")
+	}
+}
+
 func TestChunkManager_GetChunkSize(t *testing.T) {
 	stor, cleanup := createTestStorage(t)
 	defer cleanup()
