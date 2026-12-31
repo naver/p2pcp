@@ -1,4 +1,10 @@
-# p2pcp
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/p2pcp_logo_dark.svg">
+    <source media="(prefers-color-scheme: light)" srcset="docs/assets/p2pcp_logo_light.svg">
+    <img alt="p2pcp" src="docs/assets/p2pcp_logo_light.svg" width="320">
+  </picture>
+</h1>
 
 고성능 P2P 파일 복제/배포 도구입니다. 하나의 데이터 소스를 다수 노드로 동시에, 효율적이고 안정적으로 배포하는 데 유용합니다.
 
